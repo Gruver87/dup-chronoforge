@@ -1,0 +1,14 @@
+{
+  "schema": "dup.chronoforge.scenario/1",
+  "name": "agent_retry",
+  "seed": 42,
+  "max_steps": 500,
+  "buggy_double_send": false,
+  "chaos": {
+    "timeout": 0.0,
+    "dupe": 0.0,
+    "drop": 0.0,
+    "reorder": 0.0
+  },
+  "honesty": "Scenario JSON is a recipe — not PASS."
+}
