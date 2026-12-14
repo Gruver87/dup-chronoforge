@@ -11,6 +11,8 @@ build/
 venv/
 runs/
 my-sim/
+chronoforge.sh
+
 tests/_tmp_*.json
 *.cassette.json
 .DS_Store

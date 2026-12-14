@@ -413,7 +413,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "DUP ChronoForge — deterministic agent-stack simulator "
             "(not PASS / not soak). Rust accel = experimental skeleton, not default. "
-            "Windows: install.bat | scripts/build_exe.ps1 + build_zip.ps1 — see docs/INSTALL.md."
+            "Install: pip/uvx · ./install.sh (Linux/mac) · install.bat / exe+zip (Windows) — docs/INSTALL.md."
         ),
     )
     p.add_argument("--version", action="store_true", help="print version")

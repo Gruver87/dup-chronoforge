@@ -2,7 +2,26 @@
 
 `ready=false`. Matching `trace_hash` ≠ PASS / ≠ soak.
 
-## Cursor
+## Cursor / Claude Desktop
+
+### Linux / macOS (after `./install.sh`)
+
+`install.sh` prints an absolute-path snippet. Typical shape:
+
+```json
+{
+  "mcpServers": {
+    "chronoforge": {
+      "command": "/ABS/PATH/dup-chronoforge/.venv/bin/chronoforge",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+GUI apps often **do not** inherit shell `PATH` — prefer the absolute `.venv/bin/chronoforge`.
+
+### Any OS (chronoforge on PATH)
 
 ```json
 {
@@ -15,7 +34,7 @@
 }
 ```
 
-Checkout without install:
+### Windows (checkout without global install)
 
 ```json
 {
@@ -29,6 +48,8 @@ Checkout without install:
 }
 ```
 
+Example file: [`examples/cursor-mcp.json`](../examples/cursor-mcp.json).
+
 ## Tools
 
 | Tool | Maps to | Notes |
@@ -36,7 +57,7 @@ Checkout without install:
 | `chronoforge_run` | `run` | default `net=local`; no hybrid/live via MCP |
 | `chronoforge_shrink_verify` | `shrink --verify` | `verified` ≠ PASS |
 | `chronoforge_verify_bundle` | `verify-bundle` | fingerprint/schema only |
-| `chronoforge_doctor` | `doctor` | dual-run / env snapshot |
+| `chronoforge_doctor` | `doctor` | dual-run / env snapshot (+ platform) |
 | `chronoforge_honesty` | `honesty` | capabilities matrix |
 
 ## Self-test (no Cursor)
@@ -50,5 +71,5 @@ chronoforge mcp --selftest
 
 - No file delete tools.
 - Paths with `..` rejected.
-- Live egress / hybrid **not** exposed on MCP in 0.1.5.
+- Live egress / hybrid **not** exposed on MCP in 0.1.x.
 - Every tool JSON includes `ready: false`.

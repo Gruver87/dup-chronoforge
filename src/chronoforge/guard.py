@@ -66,14 +66,30 @@ def doctor_determinism() -> dict[str, Any]:
     g.check_env()
     # Probe: calling time.time is allowed for doctor itself; we only report env here.
     import platform
+    import shutil
 
+    system = platform.system()
     return {
         "schema": "dup.chronoforge.doctor_determinism/1",
         "python": platform.python_version(),
         "platform": platform.platform(),
+        "system": system,
+        "machine": platform.machine(),
+        "processor": platform.processor() or None,
         "PYTHONHASHSEED": os.environ.get("PYTHONHASHSEED"),
         "TZ": os.environ.get("TZ"),
         "LANG": os.environ.get("LANG") or os.environ.get("LC_ALL"),
+        "tools": {
+            "uv": bool(shutil.which("uv")),
+            "uvx": bool(shutil.which("uvx")),
+            "python3": bool(shutil.which("python3")),
+        },
+        "install_channels": {
+            "pip_uvx": "supported",
+            "windows_exe_zip": "supported",
+            "unix_install_sh": "supported",
+            "unix_portable_tar": "later",
+        },
         "guard": g.report.as_dict(),
         "ready": False,
         "honesty": "Env snapshot for replay hygiene — not PASS / not soak.",

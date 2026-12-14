@@ -2,24 +2,55 @@
 
 `ready=false`. Matching `trace_hash` ≠ PASS / ≠ soak.
 
+Works on **Linux, macOS, and Windows**. Pick one path.
+
+## C — Universal (pip / uvx) — recommended everywhere
+
+```bash
+# from a checkout
+pip install -e .
+# or, when published to PyPI:
+#   pip install dup-chronoforge
+#   uvx --from dup-chronoforge chronoforge doctor
+
+export PYTHONHASHSEED=0   # PowerShell: $env:PYTHONHASHSEED=0
+chronoforge doctor --seed 42
+chronoforge honesty
+chronoforge mcp --selftest
+```
+
+One-liner from git (no global install required if you use a venv):
+
+```bash
+git clone https://github.com/Gruver87/dup-chronoforge.git
+cd dup-chronoforge && ./install.sh          # Linux / macOS
+# Windows: install.bat
+```
+
+## D — Linux / macOS one-shot
+
+```bash
+chmod +x install.sh   # if needed
+./install.sh
+./chronoforge.sh doctor --seed 42
+```
+
+Creates `.venv`, editable install, wrapper `chronoforge.sh`, prints Cursor MCP JSON with absolute paths.
+
+**Portable tar.gz for *nix:** not shipped in 0.1.6 (glibc / notarization gaps). Skeleton: `scripts/build_portable.sh` (exits 70). Use pip/`install.sh`.
+
 ## A — Windows one-click (Python on PC)
 
-Double-click `install.bat` in the repo root, or:
+Double-click `install.bat`, or:
 
 ```powershell
 .\scripts\install_windows.ps1
+.\Start-ChronoForge.bat doctor --seed 42
 ```
 
-Then:
+## B — Windows portable zip / exe (no Python on target)
 
-```bat
-Start-ChronoForge.bat doctor --seed 42
-Start-ChronoForge.bat honesty --lang ru
-```
-
-## B — Portable zip / exe (no Python on target PC)
-
-On a build machine:
+On a Windows build machine:
 
 ```powershell
 .\scripts\build_exe.ps1
@@ -27,36 +58,20 @@ On a build machine:
 .\scripts\build_zip.ps1
 ```
 
-Artifacts:
+Artifacts: `dist\ChronoForge.exe`, `ChronoForge-<ver>-win64.zip` + `.sha256`.
 
-- `dist\ChronoForge.exe`
-- `dist\ChronoForge-<version>-win64.zip`
-- `dist\ChronoForge-<version>-win64.zip.sha256`
-
-Unpack the zip anywhere → double-click `Start ChronoForge (doctor).bat`.
-
-**Unsigned binary:** PyInstaller one-file is not Authenticode-signed. SmartScreen may warn. Check `SHA256SUMS` inside the zip (`certutil -hashfile … SHA256`). Do not treat AV false-positives as a reason to turn off protection forever.
-
-## C — pip
-
-```bash
-pip install -e .
-# or: pip install dup-chronoforge   # when published to PyPI
-export PYTHONHASHSEED=0
-chronoforge doctor --seed 42
-```
+**Unsigned binary:** SmartScreen may warn — verify SHA256. Do not disable protection as a habit.
 
 ## MCP (Cursor)
 
-After path A or C:
+| OS | Snippet |
+|----|---------|
+| Any (after pip/install.sh) | `"command": "chronoforge", "args": ["mcp"]` |
+| Linux/mac (venv from install.sh) | absolute path to `.venv/bin/chronoforge` + `["mcp"]` |
+| Windows | `chronoforge` on PATH after install.bat, or `python scripts/mcp_server.py` |
 
-```bat
-chronoforge mcp --selftest
-```
-
-Cursor snippet: [`MCP.md`](MCP.md). Glama: [`GLAMA.md`](GLAMA.md).  
-Portable zip (path B) is CLI-first; for MCP prefer pip/`chronoforge mcp` so Cursor can spawn stdio cleanly.
+Full examples: [`MCP.md`](MCP.md).
 
 ## First 60 seconds
 
-See [`BEGINNER.md`](BEGINNER.md) · [`BEGINNER.ru.md`](BEGINNER.ru.md).
+[`BEGINNER.md`](BEGINNER.md) · [`BEGINNER.ru.md`](BEGINNER.ru.md).

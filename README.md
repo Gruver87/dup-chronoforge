@@ -10,7 +10,7 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 | You are… | Start here |
 |----------|------------|
 | New | [`docs/BEGINNER.md`](docs/BEGINNER.md) · [RU](docs/BEGINNER.ru.md) |
-| Install (exe / zip / pip) | [`docs/INSTALL.md`](docs/INSTALL.md) |
+| Install (Linux / macOS / Windows) | [`docs/INSTALL.md`](docs/INSTALL.md) |
 | MCP (Cursor / Glama) | [`docs/MCP.md`](docs/MCP.md) · [`docs/GLAMA.md`](docs/GLAMA.md) |
 | Peers / gaps | [`docs/PEERS.md`](docs/PEERS.md) |
 | Checking claims | `chronoforge honesty` · [`docs/PURPOSE.md`](docs/PURPOSE.md) |
@@ -20,15 +20,17 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 
 | Path | Who |
 |------|-----|
-| **A** `install.bat` → `Start-ChronoForge.bat` | Windows + Python |
-| **B** `scripts\build_exe.ps1` + `build_zip.ps1` | Portable exe/zip (no Python on target) |
-| **C** `pip install -e .` | Dev / CI |
+| **C** `pip install -e .` / uvx | Linux · macOS · Windows (primary) |
+| **D** `./install.sh` | Linux / macOS one-shot → `./chronoforge.sh` |
+| **A** `install.bat` | Windows + Python |
+| **B** `scripts\build_exe.ps1` + `build_zip.ps1` | Windows portable exe/zip |
 
-Details + SmartScreen honesty: [`docs/INSTALL.md`](docs/INSTALL.md).
+*nix portable tar.gz = **LATER** (not shipped). Details: [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ```bash
 pip install -e .
 export PYTHONHASHSEED=0   # PowerShell: $env:PYTHONHASHSEED=0
+# Linux/mac: ./install.sh
 chronoforge init --dir ./my-sim
 chronoforge honesty
 chronoforge doctor --determinism

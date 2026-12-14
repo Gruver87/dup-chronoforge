@@ -65,6 +65,19 @@ def honesty_report() -> dict[str, Any]:
         "ready": False,
         "ready_reason": "ChronoForge never emits ready=true.",
         "matrix": MATRIX,
+        "platforms": {
+            "supported_install": [
+                "pip / uvx (Linux, macOS, Windows)",
+                "install.sh (Linux / macOS)",
+                "install.bat + exe/zip (Windows)",
+            ],
+            "not_shipped": [
+                "Linux/macOS portable tar.gz binary (LATER)",
+                "musl/Alpine wheels",
+                "signed Authenticode / notarized mac binaries",
+            ],
+            "ci_matrix_claim": "GitHub Actions ubuntu + windows + macos — observation only, not soak",
+        },
         "tagline": "Matching trace_hash = observed determinism of a run — not PASS.",
     }
 

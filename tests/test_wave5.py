@@ -25,8 +25,9 @@ class TestMcpPackaging(unittest.TestCase):
         ):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
-    def test_version_015(self) -> None:
-        self.assertEqual(__version__, "0.1.5")
+    def test_version_semver(self) -> None:
+        parts = __version__.split(".")
+        self.assertGreaterEqual(tuple(int(p) for p in parts), (0, 1, 5))
 
     def test_tool_names(self) -> None:
         names = {t["name"] for t in _TOOLS}

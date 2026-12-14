@@ -7,22 +7,34 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Install
         run: pip install -e .
       - name: Unit tests
+        env:
+          PYTHONHASHSEED: "0"
         run: python -m unittest discover -s tests -q
       - name: CLI smoke
+        shell: bash
+        env:
+          PYTHONHASHSEED: "0"
         run: |
-          export PYTHONHASHSEED=0
           chronoforge honesty --json
           chronoforge doctor --determinism
-          chronoforge init --dir /tmp/cf-starter
+          chronoforge init --dir "${RUNNER_TEMP}/cf-starter"
           chronoforge console --out docs/honesty.html
           chronoforge doctor --seed 42 --ci
           chronoforge run --seed 42 --out runs/ci-demo --explain --net local
@@ -48,8 +60,11 @@ jobs:
           chronoforge mcp --selftest
           test -f server.json
           test -f glama.json
-
+      - name: Unix install.sh syntax
+        if: runner.os != 'Windows'
+        run: bash -n install.sh && bash -n scripts/build_portable.sh
       - name: Rust crate skeleton (optional)
+        if: runner.os == 'Linux'
         run: |
           if command -v cargo >/dev/null 2>&1; then
             cargo test --manifest-path crates/chronoforge_core/Cargo.toml

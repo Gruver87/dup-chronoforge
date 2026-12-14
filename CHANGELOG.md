@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.6 — 2026-12-14
+
+Wave6 **cross-platform install** (DeepSeek + Qwen Max + principal):
+
+- `install.sh` for Linux/macOS (venv + wrapper `chronoforge.sh` + MCP absolute path snippet)
+- Keep Windows A/B (`install.bat`, exe/zip); Universal C (pip/uvx) first in docs
+- CI matrix: ubuntu + windows + macos (Python 3.12 + ubuntu 3.11)
+- `.gitattributes` LF/CRLF hygiene; `doctor --determinism` reports OS/arch + install channels
+- Honesty `platforms` block; MCP docs per-OS
+- *nix portable tar = LATER (`scripts/build_portable.sh` exits 70, not shipped)
+
+Not PASS. Not soak. `ready=false`.
+
 ## 0.1.5 — 2026-12-14
 
 Wave5 **MCP Cursor surface** (DeepSeek + Qwen Max + principal):
