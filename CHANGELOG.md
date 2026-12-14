@@ -1,21 +1,29 @@
 # Changelog
 
-## 0.1.2 — 2026-12-14
+## 0.1.3 — 2026-12-14
 
-Wave2 (DeepSeek + Qwen Max + principal):
+Wave3 **Verdict Integrity** (DeepSeek + Qwen Max + principal):
 
-- Hybrid net: `--net local|hybrid|replay`, allowlist, SSRF deny, offline socket guard
-- ChoiceLog + `chronoforge shrink --by choice`
-- Liveness invariants: `no_starvation`, `progress_or_quiescent`
-- Optional Rust crate skeleton `crates/chronoforge_core` (Python reference remains default)
-- `chronoforge console` → offline `honesty.html`
-- Docs: `NET_POLICY.md`, `EXIT_CODES.md`
+- Vacuity ledger on `check_run` + `--strict` → exit 20
+- Drift classification (`DRIFT_*`) on replay / fingerprint
+- `doctor --determinism` envelope/env snapshot
+- `shrink --verify` re-exec failure signature (+ choice diff)
+- `chronoforge init` starter scaffold
+- `chronoforge verify-bundle`
+- `--format ndjson` on key commands
+- Exit-code taxonomy v1 (`docs/EXIT_CODES.md`)
+- Docs: `DETERMINISM.md`, PURPOSE micro-nuances; honesty: crash_restart/durability/vacuity
+- Rust crate remains **experimental skeleton** (not wired)
 
 Not PASS. Not soak.
 
+## 0.1.2 — 2026-12-14
+
+Hybrid net, ChoiceLog, liveness, Rust skeleton, honesty.html.
+
 ## 0.1.1 — 2026-12-14
 
-Doctor, bundle, explore, explain, honesty, SimNetwork, peek clock, beginner docs.
+Doctor, bundle, explore, explain, beginner docs.
 
 ## 0.1.0 — 2026-12-14
 

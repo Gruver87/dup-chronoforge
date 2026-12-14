@@ -14,14 +14,26 @@ from chronoforge.boundary import lint_file
 from chronoforge.bundle import read_bundle, verify_bundle, write_bundle
 from chronoforge.cassette import Cassette
 from chronoforge.doctor import doctor_inbox
+from chronoforge.drift import classify_fingerprint, classify_trace
 from chronoforge.egress import EgressPolicy, NetMode, OfflineGuard, parse_net_mode
+import chronoforge.exit_codes as XC
 from chronoforge.explain import explain_bundle, explain_check, explain_doctor
 from chronoforge.explore import explore_seeds
 from chronoforge.fingerprint import build_fingerprint
+from chronoforge.guard import doctor_determinism
 from chronoforge.harness import check_run, run_inbox_agent, run_scenario_file, shrink_failing_inbox
 from chronoforge.honesty import honesty_report, honesty_text
+from chronoforge.init_project import init_dir
+from chronoforge.ndjson import print_ndjson
 from chronoforge.report_html import write_honesty_html
 from chronoforge.trace import TraceLog
+
+
+def _emit(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    if getattr(args, "format", "json") == "ndjson":
+        print_ndjson(payload)
+    else:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
 
 
 def _parse_chaos(raw: str | None) -> dict[str, float]:
@@ -137,8 +149,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     }
     if args.explain:
         payload["explain"] = explain_check(check, lang=args.lang)
-    print(json.dumps(payload, indent=2, ensure_ascii=False))
-    return 0 if check["ok"] else 2
+    if getattr(args, "strict", False) and (check.get("vacuity") or {}).get("any_vacuous"):
+        _emit(args, payload | {"strict_vacuous": True})
+        return XC.VACUOUS
+    _emit(args, payload)
+    if not check["ok"]:
+        return XC.COUNTEREXAMPLE if check.get("witness") else XC.GENERIC_FAIL
+    return XC.NO_COUNTEREXAMPLE
 
 
 def cmd_replay(args: argparse.Namespace) -> int:
@@ -183,20 +200,23 @@ def cmd_replay(args: argparse.Namespace) -> int:
         expected_hash = TraceLog.load(run_path / "trace.json").trace_hash()
 
     same = expected_hash is None or result["trace_hash"] == expected_hash
+    drift = classify_trace(expected_hash, result["trace_hash"])
+    fp_drift = None
+    if bundle:
+        fp_drift = classify_fingerprint(bundle.get("fingerprint") or {}, build_fingerprint())
     payload = {
         "same_trace_hash": same,
         "expected": expected_hash,
         "got": result["trace_hash"],
         "check": check,
+        "drift": drift,
+        "fingerprint_drift": fp_drift,
         "ready": False,
     }
-    if args.assert_same_signature and not same:
-        print(json.dumps(payload, indent=2))
-        return 2
-    print(json.dumps(payload, indent=2))
-    if args.ci:
-        return 0 if same else 2
-    return 0 if same else 2
+    _emit(args, payload)
+    if not same:
+        return XC.REPLAY_DRIFT
+    return XC.NO_COUNTEREXAMPLE
 
 
 def cmd_shrink(args: argparse.Namespace) -> int:
@@ -205,23 +225,26 @@ def cmd_shrink(args: argparse.Namespace) -> int:
         invariant_id=args.invariant,
         chaos=_parse_chaos(args.chaos),
         by=getattr(args, "by", "send") or "send",
+        verify=bool(getattr(args, "verify", False)),
     )
     out = Path(args.out)
     _write_json(out, payload)
-    print(
-        json.dumps(
-            {
-                "out": str(out),
-                "by": payload.get("by"),
-                "shrunk": payload.get("shrunk"),
-                "minimized_sends": payload.get("minimized_sends"),
-                "minimized": payload.get("minimized"),
-                "ready": False,
-            },
-            indent=2,
-        )
-    )
-    return 0 if payload.get("shrunk") else 2
+    summary = {
+        "out": str(out),
+        "by": payload.get("by"),
+        "shrunk": payload.get("shrunk"),
+        "verified": payload.get("verified"),
+        "diff": payload.get("diff"),
+        "minimized_sends": payload.get("minimized_sends"),
+        "minimized": payload.get("minimized"),
+        "ready": False,
+    }
+    _emit(args, summary)
+    if getattr(args, "verify", False) and payload.get("shrunk") and not payload.get("verified"):
+        return XC.SHRINK_NOT_REPRODUCIBLE
+    if payload.get("shrunk") and payload.get("verified"):
+        return XC.COUNTEREXAMPLE
+    return XC.NO_COUNTEREXAMPLE if payload.get("shrunk") else XC.GENERIC_FAIL
 
 
 def cmd_lint(args: argparse.Namespace) -> int:
@@ -231,6 +254,13 @@ def cmd_lint(args: argparse.Namespace) -> int:
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
+    if getattr(args, "determinism", False):
+        report = doctor_determinism()
+        report["accel"] = backend_info()
+        _emit(args, report)
+        if getattr(args, "strict", False) and report.get("guard", {}).get("env_warnings"):
+            return XC.ENVELOPE_VIOLATION
+        return XC.NO_COUNTEREXAMPLE
     report = doctor_inbox(
         seed=args.seed,
         chaos=_parse_chaos(args.chaos),
@@ -238,16 +268,33 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     )
     report["explain"] = explain_doctor(report, lang=args.lang)
     report["accel"] = backend_info()
-    print(json.dumps(report, indent=2, ensure_ascii=False))
-    if args.ci:
-        return 0 if report.get("ok") else 2
-    return 0 if report.get("ok") else 2
+    report["determinism"] = doctor_determinism()
+    _emit(args, report)
+    return XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.GENERIC_FAIL
 
 
 def cmd_console(args: argparse.Namespace) -> int:
     path = write_honesty_html(args.out)
-    print(json.dumps({"html": str(path), "ready": False}, indent=2))
-    return 0
+    _emit(args, {"html": str(path), "ready": False})
+    return XC.NO_COUNTEREXAMPLE
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    info = init_dir(args.dir)
+    _emit(args, info | {"ready": False})
+    return XC.NO_COUNTEREXAMPLE
+
+
+def cmd_verify_bundle(args: argparse.Namespace) -> int:
+    bundle = read_bundle(args.path)
+    actual = build_fingerprint()
+    ver = verify_bundle(bundle, actual_fp=actual)
+    drift = classify_fingerprint(bundle.get("fingerprint") or {}, actual)
+    payload = {"verify": ver, "drift": drift, "ready": False}
+    _emit(args, payload)
+    if not ver.get("ok") or (drift.get("code") and getattr(args, "strict", False)):
+        return XC.BUNDLE_TAMPERED
+    return XC.NO_COUNTEREXAMPLE
 
 
 def cmd_bundle(args: argparse.Namespace) -> int:
@@ -367,6 +414,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--egress-allow", default="", help="comma hosts for hybrid")
     run.add_argument("--egress-deny", default="", help="comma deny hosts")
     run.add_argument("--egress-cassette", default="", help="egress cassette path (hybrid)")
+    run.add_argument("--format", default="json", choices=["json", "ndjson"])
+    run.add_argument("--strict", action="store_true")
     run.set_defaults(func=cmd_run)
 
     rep = sub.add_parser("replay", help="replay from run dir / bundle.json")
@@ -378,6 +427,8 @@ def build_parser() -> argparse.ArgumentParser:
     rep.add_argument("--invariant", default="no_double_send")
     rep.add_argument("--assert-same-signature", action="store_true")
     rep.add_argument("--ci", action="store_true")
+    rep.add_argument("--format", default="json", choices=["json", "ndjson"])
+    rep.add_argument("--strict", action="store_true")
     rep.set_defaults(func=cmd_replay)
 
     sh = sub.add_parser("shrink", help="shrink a failing mutant (send or choice)")
@@ -385,7 +436,9 @@ def build_parser() -> argparse.ArgumentParser:
     sh.add_argument("--invariant", default="no_double_send")
     sh.add_argument("--chaos", default="")
     sh.add_argument("--by", default="send", choices=["send", "choice"])
+    sh.add_argument("--verify", action="store_true", help="re-exec and require same failure signature")
     sh.add_argument("--out", default="runs/demo.min.json")
+    sh.add_argument("--format", default="json", choices=["json", "ndjson"])
     sh.set_defaults(func=cmd_shrink)
 
     li = sub.add_parser("lint", help="determinism lint on an agent source file")
@@ -397,6 +450,9 @@ def build_parser() -> argparse.ArgumentParser:
     doc.add_argument("--chaos", default="")
     doc.add_argument("--buggy", action="store_true")
     doc.add_argument("--ci", action="store_true")
+    doc.add_argument("--determinism", action="store_true", help="env / envelope snapshot")
+    doc.add_argument("--strict", action="store_true")
+    doc.add_argument("--format", default="json", choices=["json", "ndjson"])
     doc.add_argument("--lang", default="en", choices=["en", "ru"])
     doc.set_defaults(func=cmd_doctor)
 
@@ -428,7 +484,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     con = sub.add_parser("console", help="write offline honesty.html")
     con.add_argument("--out", default="docs/honesty.html")
+    con.add_argument("--format", default="json", choices=["json", "ndjson"])
     con.set_defaults(func=cmd_console)
+
+    ini = sub.add_parser("init", help="scaffold scenario + chronoforge.toml for newcomers")
+    ini.add_argument("--dir", default="./chronoforge-starter")
+    ini.add_argument("--format", default="json", choices=["json", "ndjson"])
+    ini.set_defaults(func=cmd_init)
+
+    vb = sub.add_parser("verify-bundle", help="recheck bundle fingerprint")
+    vb.add_argument("path")
+    vb.add_argument("--strict", action="store_true")
+    vb.add_argument("--format", default="json", choices=["json", "ndjson"])
+    vb.set_defaults(func=cmd_verify_bundle)
 
     ver = sub.add_parser("version", help="print version")
     ver.set_defaults(func=cmd_version)

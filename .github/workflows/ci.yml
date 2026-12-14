@@ -19,14 +19,18 @@ jobs:
         run: python -m unittest discover -s tests -q
       - name: CLI smoke
         run: |
+          export PYTHONHASHSEED=0
           chronoforge honesty --json
+          chronoforge doctor --determinism
+          chronoforge init --dir /tmp/cf-starter
           chronoforge console --out docs/honesty.html
           chronoforge doctor --seed 42 --ci
           chronoforge run --seed 42 --out runs/ci-demo --explain --net local
           test -f runs/ci-demo/bundle.json
+          chronoforge verify-bundle runs/ci-demo/bundle.json
           chronoforge replay runs/ci-demo --ci
-          chronoforge shrink --seed 7 --by send --out runs/ci.min.json
-          chronoforge shrink --seed 7 --by choice --out runs/ci.choice.min.json
+          chronoforge shrink --seed 7 --by send --verify --out runs/ci.min.json
+          chronoforge shrink --seed 7 --by choice --verify --out runs/ci.choice.min.json
           chronoforge explore --seed 1 --count 10 --buggy --out runs/ci-hit
       - name: Rust crate skeleton (optional)
         run: |

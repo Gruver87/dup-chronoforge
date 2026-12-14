@@ -101,14 +101,32 @@ def run_inbox_agent(
 
 
 def check_run(result: dict[str, Any], invariant_id: str = "no_double_send") -> dict[str, Any]:
+    from chronoforge.vacuity import VacuityLedger
+
     inv = get_invariant(invariant_id)
     res = inv.run(result["events"], result.get("world") or {})
+    ledger = VacuityLedger()
+    # Antecedent heuristics per invariant family
+    events = result.get("events") or []
+    if invariant_id == "no_double_send":
+        antecedent = any(e.get("kind") == "effect.send" for e in events)
+    elif invariant_id == "no_orphan_tasks":
+        antecedent = any(e.get("kind") == "task.spawn" for e in events)
+    elif invariant_id == "no_starvation":
+        antecedent = any(e.get("kind") == "task.spawn" for e in events)
+    elif invariant_id == "progress_or_quiescent":
+        antecedent = bool((result.get("world") or {}).get("inbox") is not None)
+    else:
+        antecedent = True
+    ledger.note(invariant_id, antecedent)
+    vac = ledger.finalize()
     return {
         "ok": res.ok,
         "invariant_id": res.invariant_id,
         "detail": res.detail,
         "witness": res.witness,
         "trace_hash": result.get("trace_hash"),
+        "vacuity": vac,
     }
 
 
@@ -118,6 +136,7 @@ def shrink_failing_inbox(
     invariant_id: str = "no_double_send",
     chaos: dict[str, float] | None = None,
     by: str = "send",
+    verify: bool = False,
 ) -> dict[str, Any]:
     """Run buggy mutant and shrink send-events or choice-log while failure holds."""
     from chronoforge.choices import ChoiceLog, shrink_choice_log
@@ -163,6 +182,14 @@ def shrink_failing_inbox(
         report["trace_hash"] = base["trace_hash"]
         report["seed"] = seed
         report["invariant_id"] = invariant_id
+        removed = [c for c in log.encode() if c not in (report.get("choices") or [])]
+        report["diff"] = {
+            "removed_count": len(log.choices) - int(report.get("minimized") or 0),
+            "removed_sample": removed[:12],
+            "kept": report.get("choices"),
+        }
+        if verify:
+            report.update(_verify_shrink(seed, chaos, invariant_id, base_hash=base["trace_hash"]))
         return report
 
     send_events = [dict(e) for e in base["events"] if e.get("kind") == "effect.send"]
@@ -176,7 +203,7 @@ def shrink_failing_inbox(
         return not inv.run(events, base.get("world") or {}).ok
 
     minimized = shrink_decisions(send_events, still_fails)
-    return {
+    out = {
         "shrunk": True,
         "by": "send",
         "original_sends": len(send_events),
@@ -186,7 +213,44 @@ def shrink_failing_inbox(
         "trace_hash": base["trace_hash"],
         "seed": seed,
         "invariant_id": invariant_id,
+        "diff": {
+            "removed_count": len(send_events) - len(minimized),
+            "kept": minimized,
+        },
         "honesty": "Minimized witness of a violation — not PASS.",
+    }
+    if verify:
+        out.update(_verify_shrink(seed, chaos, invariant_id, base_hash=base["trace_hash"]))
+    return out
+
+
+def _verify_shrink(
+    seed: int | str,
+    chaos: dict[str, float] | None,
+    invariant_id: str,
+    *,
+    base_hash: str,
+) -> dict[str, Any]:
+    """Re-exec mutant with same seed; failure signature must still fail."""
+    again = run_inbox_agent(
+        seed=seed,
+        cassette=Cassette(mode="record"),
+        chaos=chaos,
+        buggy_double_send=True,
+    )
+    check2 = check_run(again, invariant_id)
+    same_fail = not check2.get("ok")
+    same_hash = again.get("trace_hash") == base_hash
+    return {
+        "verified": same_fail and same_hash,
+        "verify": {
+            "failure_still_present": same_fail,
+            "trace_hash_match": same_hash,
+            "re_hash": again.get("trace_hash"),
+            "base_hash": base_hash,
+            "check": check2,
+        },
+        "honesty": "verified=true means re-exec matched failure signature — not PASS.",
     }
 
 

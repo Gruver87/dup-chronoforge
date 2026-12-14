@@ -9,17 +9,25 @@ fail-closed when bytes or fingerprints diverge. `ready` stays **false**.
 ## For
 
 - Developers of inbox / tool-calling / retry agents who need **reproducible** failures  
-- CI that wants a **witness artifact**, not a flaky log paste  
+- CI that wants a **witness artifact** + stable exit codes  
 - DST-minded engineers who accept simulated time/network limits  
-- Beginners who want `explain` / `honesty` instead of a wall of JSON  
+- Beginners who want `init` / `explain` / `honesty` instead of a wall of JSON  
 
 ## Not for
 
 - Proving the agent is “secure” or “audited”  
-- Real TCP/FS/OS-scheduler fidelity (use hypervisor DST peers for that)  
+- Real TCP/FS/OS-scheduler fidelity (hypervisor DST peers)  
 - Production monitoring / chaos-in-prod  
-- Non-Python stacks (v0.1.x)  
-- Anything that requires a mandatory external audit to even start  
+- Formal verification (TLA+)  
+- Anything that requires a mandatory external audit to start  
+
+## Five micro-nuances (read these)
+
+1. **Determinism ≠ correctness** — same seed only means same schedule under the envelope.  
+2. **Replay ≠ reproduce forever** — code/env drift → `DRIFT_*`; use `verify-bundle`.  
+3. **Shrink ≠ mathematically minimal** — always prefer `shrink --verify`.  
+4. **Honesty includes vacuity** — green with a false antecedent is empty coverage.  
+5. **Faults are injections** — crash without restart/durability is **not modeled** (see honesty matrix).
 
 ## Anti-goals
 

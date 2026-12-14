@@ -26,8 +26,14 @@ chronoforge version
 ## Five commands
 
 ```bash
+export PYTHONHASHSEED=0
+
+# 0) scaffold (optional)
+chronoforge init --dir ./my-sim
+
 # 1) honesty — what we model / what we don't
 chronoforge honesty --lang en
+chronoforge doctor --determinism
 
 # 2) healthy run
 chronoforge run --seed 42 --out runs/demo --explain
@@ -39,8 +45,9 @@ chronoforge doctor --seed 42 --ci
 chronoforge run --seed 7 --buggy --out runs/fail --explain
 chronoforge explain runs/fail/bundle.json
 
-# 5) shrink the witness
-chronoforge shrink --seed 7 --out runs/fail.min.json
+# 5) shrink + verify the witness
+chronoforge shrink --seed 7 --verify --out runs/fail.min.json
+chronoforge verify-bundle runs/fail/bundle.json
 ```
 
 ## If doctor fails

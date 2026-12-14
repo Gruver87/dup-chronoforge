@@ -28,13 +28,24 @@ MATRIX: list[dict[str, str]] = [
     {
         "layer": "disk / FS",
         "modeled": "no (deferred)",
-        "not_modeled": "fsync order, corruption, partial writes",
+        "not_modeled": "fsync order, corruption, partial writes, durability",
+    },
+    {
+        "layer": "crash_restart",
+        "modeled": "crash decision only",
+        "not_modeled": "restart-with-identity, durable recovery, SimFS",
     },
     {
         "layer": "rust accel",
-        "modeled": "optional crate skeleton; Python is reference",
-        "not_modeled": "required native wheel for install",
+        "modeled": "experimental skeleton only — not wired into default path",
+        "not_modeled": "required native wheel; no py/rust parity gate yet",
     },
+    {
+        "layer": "vacuity",
+        "modeled": "ledger on check_run + --strict",
+        "not_modeled": "formal coverage of all antecedents",
+    },
+
     {
         "layer": "hypervisor",
         "modeled": "no",

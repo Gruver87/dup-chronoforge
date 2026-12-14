@@ -17,5 +17,9 @@
 | **fail-closed** | On mismatch/miss → error exit, never silent “ok” |
 | **ready: false** | Machine output never claims production readiness |
 | **PASS / soak** | Forbidden claims in ChronoForge reports |
+| **vacuity** | Invariant checked while antecedent never true — empty coverage |
+| **drift** | Envelope mismatch on replay (`DRIFT_CODE/ENV/VERSION/TRACE/…`) |
+| **envelope** | seed + version + fingerprint + hashseed + net/cassette |
+| **verify (shrink)** | Re-exec mutant; failure signature must still hold |
 
 RU: «зелёный» doctor = два прогона совпали. Это **не** PASS и **не** soak.

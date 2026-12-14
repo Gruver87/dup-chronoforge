@@ -12,18 +12,19 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 
 ```bash
 pip install -e .
+export PYTHONHASHSEED=0   # PowerShell: $env:PYTHONHASHSEED=0
+chronoforge init --dir ./my-sim
 chronoforge honesty
-chronoforge console --out docs/honesty.html
+chronoforge doctor --determinism
 chronoforge doctor --seed 42 --ci
-chronoforge run --seed 42 --out runs/demo --explain --net local
-chronoforge run --seed 7 --buggy --out runs/fail --explain
-chronoforge explain runs/fail/bundle.json
-chronoforge shrink --seed 7 --by send --out runs/fail.min.json
-chronoforge shrink --seed 7 --by choice --out runs/fail.choice.min.json
-chronoforge explore --seed 1 --count 20 --buggy --out runs/hit
-chronoforge lint examples/dirty_agent.py
+chronoforge run --seed 7 --buggy --out runs/fail --explain --format json
+chronoforge shrink --seed 7 --by send --verify --out runs/fail.min.json
+chronoforge verify-bundle runs/fail/bundle.json
+chronoforge console --out docs/honesty.html
 # hybrid egress (opt-in): --net hybrid --egress-allow=api.example.com --egress-cassette=c.json
 ```
+
+Rust accel: experimental crate only (`crates/chronoforge_core`) — **not** on the default path.
 
 PowerShell: same commands from `D:\DUP_Projects\dup-chronoforge`.
 
