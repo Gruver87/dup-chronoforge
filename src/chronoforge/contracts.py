@@ -95,8 +95,9 @@ GAPS: list[dict[str, Any]] = [
         "id": "varied_env_envelope",
         "level": "med",
         "since": "0.1.10",
-        "fixed_in": None,
-        "summary": "Full varied_env repro matrix / hash-chain ledger — LATER",
+        "fixed_in": "0.1.13",
+        "summary": "envelope v1 lite (hash PYTHONHASHSEED/TZ/LANG/platform); full matrix LATER",
+        "status": "lite",
     },
     {
         "id": "case_pins",
@@ -151,10 +152,53 @@ GAPS: list[dict[str, Any]] = [
         "id": "multiverse_caps",
         "level": "med",
         "since": "0.1.12",
-        "fixed_in": None,
-        "summary": "Full explore multiverse with max_depth/max_states/dedup — LATER",
+        "fixed_in": "0.1.13",
+        "summary": "fork-lite max_depth/max_branches caps; full explore multiverse LATER",
+        "status": "lite",
+    },
+    {
+        "id": "beginner_quickstart",
+        "level": "med",
+        "since": "0.1.12",
+        "fixed_in": "0.1.13",
+        "summary": "chronoforge quickstart + QUICKSTART.md for post-PyPI newcomers",
+        "status": "closed",
+    },
+    {
+        "id": "history_coverage_table",
+        "level": "low",
+        "since": "0.1.12",
+        "fixed_in": "0.1.13",
+        "summary": "Machine history model coverage map (implemented_lite vs absent)",
+        "status": "closed",
     },
 ]
+
+
+def gap_status_rows() -> list[dict[str, Any]]:
+    """Honesty table: severity + open|lite|closed for operators/docs."""
+    rows: list[dict[str, Any]] = []
+    for g in GAPS:
+        fixed = g.get("fixed_in")
+        explicit = g.get("status")
+        if explicit:
+            status = str(explicit)
+        elif fixed is None:
+            status = "open"
+        else:
+            status = "closed"
+        rows.append(
+            {
+                "id": g["id"],
+                "level": g.get("level"),
+                "status": status,
+                "since": g.get("since"),
+                "fixed_in": fixed,
+                "summary": g.get("summary"),
+            }
+        )
+    return rows
+
 
 
 def exit_name(code: int) -> str:
@@ -162,12 +206,18 @@ def exit_name(code: int) -> str:
 
 
 def honesty_payload() -> dict[str, Any]:
+    rows = gap_status_rows()
     return {
         "schema": "dup.chronoforge.contracts/1",
         "ready": READY,
         "version": __version__,
         "gaps": GAPS,
+        "gap_table": rows,
         "open_gaps": [g for g in GAPS if g.get("fixed_in") is None],
+        "open_or_lite": [r for r in rows if r["status"] in ("open", "lite")],
         "exit_codes": {str(k): v for k, v in sorted(XC.TABLE.items())},
-        "honesty": "ready=false always — gaps listed so agents do not invent PASS.",
+        "honesty": (
+            "ready=false always — gap_table shows open|lite|closed so agents do not invent PASS. "
+            "lite ≠ full peer feature."
+        ),
     }

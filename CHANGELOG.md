@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.13 — 2026-12-15
+
+Wave13 **envelope + caps + beginner path** (DeepSeek + Qwen Max + principal):
+
+- `envelope` v1 lite — hash + stamp on bundles / `doctor --determinism`
+- Fork-lite **caps** (`--max-depth` / `--max-branches`) → exit `48` CAP_EXCEEDED
+- `chronoforge quickstart` + `docs/QUICKSTART.md` for post-PyPI newcomers
+- `chronoforge history-coverage` + `docs/HISTORY_COVERAGE.md` (honest Elle boundary)
+- `honesty --json` → `gap_table` with open|lite|closed
+- MCP tools/list contract unittest
+- Docs: ENVELOPE.md, PURPOSE micro-nuances 6–10
+- **MCP TDQS** — denser Use/Not descriptions, `title` + annotations on all 9 tools (`tests/test_mcp_tdqs.py`)
+
+Not PASS. Not soak. `ready=false`. Distribution listings ≠ readiness. Glama TDQS ≠ PASS.
+
 ## 0.1.12 — 2026-12-15
 
 Wave12 **failure_id + history-check + fork-lite** (DeepSeek + Qwen Max + principal):

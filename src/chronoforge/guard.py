@@ -68,7 +68,10 @@ def doctor_determinism() -> dict[str, Any]:
     import platform
     import shutil
 
+    from chronoforge.envelope import capture_envelope
+
     system = platform.system()
+    envelope = capture_envelope()
     return {
         "schema": "dup.chronoforge.doctor_determinism/1",
         "python": platform.python_version(),
@@ -79,6 +82,8 @@ def doctor_determinism() -> dict[str, Any]:
         "PYTHONHASHSEED": os.environ.get("PYTHONHASHSEED"),
         "TZ": os.environ.get("TZ"),
         "LANG": os.environ.get("LANG") or os.environ.get("LC_ALL"),
+        "envelope": envelope,
+        "envelope_hash": envelope.get("envelope_hash"),
         "tools": {
             "uv": bool(shutil.which("uv")),
             "uvx": bool(shutil.which("uvx")),
@@ -97,5 +102,8 @@ def doctor_determinism() -> dict[str, Any]:
         },
         "guard": g.report.as_dict(),
         "ready": False,
-        "honesty": "Env snapshot for replay hygiene — not PASS / not soak.",
+        "honesty": (
+            "Env + envelope_v1 lite for replay hygiene — not PASS / not soak. "
+            "hard hash ignores cwd/hostname soft fields."
+        ),
     }

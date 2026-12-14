@@ -24,6 +24,30 @@ Expected listing URL once indexed:
 
 https://glama.ai/mcp/servers/Gruver87/dup-chronoforge
 
+## Dockerfile admin (Python venv)
+
+Glama clones into `/app` and wraps CMD with `mcp-proxy --`. Do **not** put `mcp-proxy` in CMD.
+
+**Python:** `3.12`
+
+**Build steps:**
+
+```json
+[
+  "apt-get update && apt-get install -y --no-install-recommends python3-venv python3-pip",
+  "python3 -m venv /opt/chronoforge",
+  "/opt/chronoforge/bin/pip install --no-cache-dir ."
+]
+```
+
+**CMD arguments:**
+
+```json
+["/opt/chronoforge/bin/chronoforge", "mcp"]
+```
+
+Pin commit SHA after Sync/Deploy, or leave empty.
+
 ## Local smoke
 
 ```powershell
@@ -34,4 +58,4 @@ chronoforge mcp --selftest
 
 ## Honesty
 
-Glama score / badges ≠ PASS ≠ soak. Do not claim a Glama grade until a fresh scan is on the listing.
+Glama score / badges / TDQS ≠ PASS ≠ soak. Do not claim a Glama grade until a fresh scan is on the listing.

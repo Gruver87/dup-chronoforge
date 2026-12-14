@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Any
 
 FORK_SCHEMA = "dup.chronoforge.fork_plan/1"
+# Multiverse caps lite — plan-time budgets (not full explore scheduler).
+DEFAULT_MAX_FORK_DEPTH = 64
+DEFAULT_MAX_BRANCHES = 8
 
 
 def build_fork_plan(
@@ -16,6 +19,9 @@ def build_fork_plan(
     choose: Any,
     parent_out: str | None = None,
     seed: Any = None,
+    max_depth: int = DEFAULT_MAX_FORK_DEPTH,
+    max_branches: int = DEFAULT_MAX_BRANCHES,
+    branch_index: int = 0,
 ) -> dict[str, Any]:
     if at < 0 or at > len(choices):
         return {
@@ -23,6 +29,26 @@ def build_fork_plan(
             "code": "fork_point_invalid",
             "message": f"fork --at {at} out of range 0..{len(choices)}",
             "ready": False,
+        }
+    if at > int(max_depth):
+        return {
+            "ok": False,
+            "code": "fork_cap_depth",
+            "cap_id": "max_fork_depth",
+            "message": f"fork --at {at} exceeds max_depth={max_depth}",
+            "max_depth": max_depth,
+            "ready": False,
+            "honesty": "Cap exceeded — not executed multiverse, not PASS.",
+        }
+    if branch_index >= int(max_branches):
+        return {
+            "ok": False,
+            "code": "fork_cap_branches",
+            "cap_id": "max_branches",
+            "message": f"branch_index={branch_index} exceeds max_branches={max_branches}",
+            "max_branches": max_branches,
+            "ready": False,
+            "honesty": "Cap exceeded — not executed multiverse, not PASS.",
         }
     prefix = choices[:at]
     parent_digest = _digest(prefix)
@@ -38,10 +64,16 @@ def build_fork_plan(
         "parent_prefix_digest": parent_digest,
         "child_choices_preview": child_choices[-3:],
         "child_choice_count": len(child_choices),
+        "caps": {
+            "max_depth": max_depth,
+            "max_branches": max_branches,
+            "branch_index": branch_index,
+            "status": "lite",
+        },
         "ready": False,
         "honesty": (
-            "Fork plan is a branch sketch — not executed multiverse, not PASS. "
-            "Re-run with pinned choices to explore the branch."
+            "Fork plan is a branch sketch under caps lite — not executed multiverse, "
+            "not PASS. Re-run with pinned choices to explore the branch."
         ),
     }
 
@@ -51,6 +83,9 @@ def fork_from_run(
     *,
     at: int,
     choose: Any,
+    max_depth: int = DEFAULT_MAX_FORK_DEPTH,
+    max_branches: int = DEFAULT_MAX_BRANCHES,
+    branch_index: int = 0,
 ) -> dict[str, Any]:
     root = Path(run_dir)
     choices_path = root / "choices.json"
@@ -73,6 +108,9 @@ def fork_from_run(
         choose=choose,
         parent_out=str(root),
         seed=seed,
+        max_depth=max_depth,
+        max_branches=max_branches,
+        branch_index=branch_index,
     )
     if plan.get("ok"):
         out = root / f"fork_at_{at}.json"

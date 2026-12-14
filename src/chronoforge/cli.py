@@ -440,10 +440,70 @@ def cmd_history_check(args: argparse.Namespace) -> int:
 def cmd_fork(args: argparse.Namespace) -> int:
     from chronoforge.fork import fork_from_run
 
-    plan = fork_from_run(args.run, at=int(args.at), choose=args.choose)
-    code = XC.NO_COUNTEREXAMPLE if plan.get("ok") else XC.FORK_INVALID
+    plan = fork_from_run(
+        args.run,
+        at=int(args.at),
+        choose=args.choose,
+        max_depth=int(getattr(args, "max_depth", 64)),
+        max_branches=int(getattr(args, "max_branches", 8)),
+        branch_index=int(getattr(args, "branch_index", 0)),
+    )
+    if plan.get("ok"):
+        code = XC.NO_COUNTEREXAMPLE
+    elif str(plan.get("code") or "").startswith("fork_cap"):
+        code = XC.CAP_EXCEEDED
+    else:
+        code = XC.FORK_INVALID
     _emit(args, plan, exit_code=code)
     return code
+
+
+def cmd_quickstart(args: argparse.Namespace) -> int:
+    """Five-minute offline demo for newcomers (post-PyPI path)."""
+    from chronoforge.bundle import write_bundle
+    from chronoforge.contracts import gap_status_rows
+    from chronoforge.envelope import capture_envelope
+    from chronoforge.harness import run_inbox_agent
+    from chronoforge.history_check import history_coverage
+
+    out = Path(getattr(args, "out", "") or (Path.cwd() / "cf_quickstart"))
+    out.mkdir(parents=True, exist_ok=True)
+    env = capture_envelope(cwd=str(out))
+    result = run_inbox_agent(seed=7, buggy_double_send=True)
+    check = {"ok": False, "invariant": "no_double_send", "demo": True}
+    write_bundle(out, seed=7, result=result, check=check, buggy_double_send=True)
+    report = {
+        "schema": "dup.chronoforge.quickstart/1",
+        "ok": True,
+        "out": str(out),
+        "seed": 7,
+        "trace_hash": result.get("trace_hash"),
+        "envelope_hash": env.get("envelope_hash"),
+        "demo_verdict_scope": "inbox buggy_double_send seed=7, worlds=1",
+        "history_coverage": history_coverage(),
+        "open_or_lite_gaps": [r["id"] for r in gap_status_rows() if r["status"] in ("open", "lite")],
+        "next_steps": [
+            "chronoforge doctor --determinism",
+            f"chronoforge verify-bundle {out}",
+            "chronoforge honesty --json",
+            "chronoforge shrink --seed 7 --by send --verify",
+        ],
+        "ready": False,
+        "honesty": (
+            "Quickstart demo is a witness under envelope_v1 lite — not PASS / not soak. "
+            "ready stays false."
+        ),
+    }
+    _emit(args, report, exit_code=XC.NO_COUNTEREXAMPLE)
+    return XC.NO_COUNTEREXAMPLE
+
+
+def cmd_history_coverage(args: argparse.Namespace) -> int:
+    from chronoforge.history_check import history_coverage
+
+    report = history_coverage()
+    _emit(args, report, exit_code=XC.NO_COUNTEREXAMPLE)
+    return XC.NO_COUNTEREXAMPLE
 
 
 def cmd_cassette_validate(args: argparse.Namespace) -> int:
@@ -692,8 +752,23 @@ def build_parser() -> argparse.ArgumentParser:
     fk.add_argument("run", help="run directory with choices.json / bundle.json")
     fk.add_argument("--at", type=int, required=True, help="prefix length / fork index")
     fk.add_argument("--choose", required=True, help="branch choice value")
+    fk.add_argument("--max-depth", type=int, default=64, help="caps lite: max fork depth")
+    fk.add_argument("--max-branches", type=int, default=8, help="caps lite: max branch index")
+    fk.add_argument("--branch-index", type=int, default=0, help="current branch slot (0-based)")
     fk.add_argument("--format", default="json", choices=["json", "ndjson"])
     fk.set_defaults(func=cmd_fork)
+
+    qs = sub.add_parser("quickstart", help="5-minute offline demo (newcomers after pip install)")
+    qs.add_argument("--out", default="./cf_quickstart", help="demo run directory")
+    qs.add_argument("--format", default="json", choices=["json", "ndjson"])
+    qs.set_defaults(func=cmd_quickstart)
+
+    hc_cov = sub.add_parser(
+        "history-coverage",
+        help="print history model coverage table (implemented_lite vs absent)",
+    )
+    hc_cov.add_argument("--format", default="json", choices=["json", "ndjson"])
+    hc_cov.set_defaults(func=cmd_history_coverage)
 
     hon = sub.add_parser("honesty", help="print honesty matrix")
     hon.add_argument("--json", action="store_true")

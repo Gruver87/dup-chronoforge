@@ -17,6 +17,7 @@
 | 45 | PLAN_ONLY | `explore --plan` / MCP `run` dry_run — plan printed, not executed |
 | 46 | HISTORY_ANOMALY | `history-check` named anomaly or unresolved model — **not PASS** |
 | 47 | FORK_INVALID | `fork --at` out of range / incompatible prefix |
+| 48 | CAP_EXCEEDED | fork/multiverse caps lite exceeded |
 | 50 | POLICY_EGRESS | Egress blocked |
 | 60 | USAGE_CONFIG | Bad flags (e.g. hybrid without allowlist) |
 | 70 | BUNDLE_TAMPERED | `verify-bundle` mismatch |

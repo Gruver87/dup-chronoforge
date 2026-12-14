@@ -21,13 +21,18 @@ fail-closed when bytes or fingerprints diverge. `ready` stays **false**.
 - Formal verification (TLA+)  
 - Anything that requires a mandatory external audit to start  
 
-## Five micro-nuances (read these)
+## Micro-nuances (read these)
 
 1. **Determinism ≠ correctness** — same seed only means same schedule under the envelope.  
-2. **Replay ≠ reproduce forever** — code/env drift → `DRIFT_*`; use `verify-bundle`.  
+2. **Replay ≠ reproduce forever** — code/env drift → `DRIFT_*`; use `verify-bundle` + envelope hash.  
 3. **Shrink ≠ mathematically minimal** — always prefer `shrink --verify`.  
 4. **Honesty includes vacuity** — green with a false antecedent is empty coverage.  
-5. **Faults are injections** — crash without restart/durability is **not modeled** (see honesty matrix).
+5. **Faults are injections** — crash without restart/durability is **not modeled** (see honesty matrix).  
+6. **`ready=false` is the contract** — not a failed install; PyPI/Glama/Serverdex never flip it.  
+7. **Envelope bounds claims** — `envelope_hash` matches hard knobs only; cwd/hostname are soft.  
+8. **Fork caps lite** — `max_depth` / `max_branches` stop OOM theatre; not full multiverse.  
+9. **History coverage is a table** — list-append + rw-register only; not Elle equivalence.  
+10. **macOS** — usable via pip; CI gate is ubuntu+windows (queue honesty), not “unsupported”.
 
 ## What we consciously do not claim
 

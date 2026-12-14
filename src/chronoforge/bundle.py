@@ -30,6 +30,9 @@ def write_bundle(
     root = Path(run_dir)
     root.mkdir(parents=True, exist_ok=True)
     fp = fingerprint or build_fingerprint()
+    from chronoforge.envelope import capture_envelope
+
+    envelope = capture_envelope(cwd=str(root))
     # atomic-ish: write temp then replace for bundle.json
     payload = {
         "schema": BUNDLE_SCHEMA,
@@ -42,6 +45,8 @@ def write_bundle(
         "trace_hash": result.get("trace_hash"),
         "check": check,
         "fingerprint": fp,
+        "envelope": envelope,
+        "envelope_hash": envelope.get("envelope_hash"),
         "summary": result.get("summary"),
         "faults": result.get("faults"),
         "cassette_stats": result.get("cassette_stats"),
@@ -49,7 +54,7 @@ def write_bundle(
         "replay_contract_version": 1,
         "ready": False,
         "ready_reason": "Bundle is an observed witness — not PASS / not soak.",
-        "honesty": "Replay only proves matching bytes under matching fingerprint.",
+        "honesty": "Replay only proves matching bytes under matching fingerprint + envelope.",
     }
     tmp = root / "bundle.json.tmp"
     tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -11,12 +11,26 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 
 | You are… | Start here |
 |----------|------------|
-| New | [`docs/BEGINNER.md`](docs/BEGINNER.md) · [RU](docs/BEGINNER.ru.md) |
+| New (5 min) | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) → `chronoforge quickstart` |
+| New (full) | [`docs/BEGINNER.md`](docs/BEGINNER.md) · [RU](docs/BEGINNER.ru.md) |
 | Install (Linux / macOS / Windows) | [`docs/INSTALL.md`](docs/INSTALL.md) |
 | MCP (Cursor / Glama) | [`docs/MCP.md`](docs/MCP.md) · [`docs/GLAMA.md`](docs/GLAMA.md) |
-| Peers / gaps | [`docs/PEERS.md`](docs/PEERS.md) |
+| Peers / gaps | [`docs/PEERS.md`](docs/PEERS.md) · `chronoforge honesty --json` → `gap_table` |
+| Envelope / history coverage | [`docs/ENVELOPE.md`](docs/ENVELOPE.md) · [`docs/HISTORY_COVERAGE.md`](docs/HISTORY_COVERAGE.md) |
 | Checking claims | `chronoforge honesty` · [`docs/PURPOSE.md`](docs/PURPOSE.md) |
 | Need terms | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
+
+### 5 minutes after `pip install`
+
+```bash
+pip install dup-chronoforge
+$env:PYTHONHASHSEED=0   # bash: export PYTHONHASHSEED=0
+chronoforge quickstart --out ./cf_quickstart
+chronoforge doctor --determinism
+chronoforge honesty --json
+```
+
+`ready` stays **false**. That is intentional.
 
 ### Install (pick one)
 

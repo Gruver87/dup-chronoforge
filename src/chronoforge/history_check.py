@@ -9,6 +9,37 @@ from typing import Any
 HISTORY_SCHEMA = "dup.chronoforge.history/1"
 CHECKER_VERSION = 1
 
+# Honest coverage map — implemented vs absent (Elle-inspired names only).
+HISTORY_COVERAGE: list[dict[str, Any]] = [
+    {"model": "list-append", "status": "implemented_lite", "since": "0.1.12"},
+    {"model": "rw-register", "status": "implemented_lite", "since": "0.1.12"},
+    {"model": "cas-register", "status": "absent", "since": "0.1.13"},
+    {"model": "dsg-ww-wr-rw", "status": "absent", "since": "0.1.13"},
+    {"model": "realtime-edges", "status": "absent", "since": "0.1.13"},
+    {"model": "predicate-range", "status": "absent", "since": "0.1.13"},
+]
+
+
+def history_coverage() -> dict[str, Any]:
+    implemented = [m["model"] for m in HISTORY_COVERAGE if m["status"] == "implemented_lite"]
+    absent = [m["model"] for m in HISTORY_COVERAGE if m["status"] == "absent"]
+    return {
+        "schema": "dup.chronoforge.history_coverage/1",
+        "checker_version": CHECKER_VERSION,
+        "models": list(HISTORY_COVERAGE),
+        "implemented_lite": implemented,
+        "absent": absent,
+        "ready": False,
+        "honesty": (
+            "Coverage table only — not Elle equivalence, not isolation-level verdict, not PASS."
+        ),
+        "not_claimed": [
+            "jepsen_elle_equivalence",
+            "serializability",
+            "isolation_level_verdict",
+        ],
+    }
+
 
 def _load(path: Path | str) -> dict[str, Any]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))

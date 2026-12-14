@@ -28,67 +28,148 @@ from chronoforge.trace import TraceLog
 PROTOCOL = "2024-11-05"
 SERVER_NAME = "dup-chronoforge"
 
-_TOOLS: list[dict[str, Any]] = [
+def _ann(
+    title: str,
+    *,
+    read_only: bool = True,
+    destructive: bool = False,
+    idempotent: bool = True,
+    open_world: bool = False,
+) -> dict[str, Any]:
+    return {
+        "title": title,
+        "readOnlyHint": read_only,
+        "destructiveHint": destructive,
+        "idempotentHint": idempotent,
+        "openWorldHint": open_world,
+    }
+
+
+_TOOLS_RAW: list[dict[str, Any]] = [
     {
         "name": "chronoforge_run",
+        "title": "Run agent sim (bundle)",
         "description": (
-            "Run ChronoForge inbox agent (or scenario JSON). Writes bundle under out. "
-            "Default net=local (no live egress). ready=false always. Not PASS."
+            "Execute the inbox agent (or scenario JSON) under virtual time and write a "
+            "run bundle under out (trace_hash, fingerprint, envelope_v1 lite). Use when "
+            "you need a fresh witness for a seed/invariant. Not shrink/minimize "
+            "(chronoforge_shrink_verify), not fingerprint recheck of an existing bundle "
+            "(chronoforge_verify_bundle), not dual-run doctor (chronoforge_doctor), not "
+            "repro of a saved path (chronoforge_repro). Default net=local — no live egress "
+            "via MCP. dry_run returns plan_v1 only. ready always false. Not PASS / not soak."
         ),
+        "annotations": _ann("Run agent sim (bundle)", read_only=False, idempotent=False),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "seed": {"type": "string", "default": "42"},
-                "out": {"type": "string", "default": "runs/mcp-demo"},
-                "buggy": {"type": "boolean", "default": False},
-                "invariant": {"type": "string", "default": "no_double_send"},
-                "steps": {"type": "integer", "minimum": 1, "maximum": 200000, "default": 500},
+                "seed": {
+                    "type": "string",
+                    "default": "42",
+                    "description": "Scheduler/RNG seed string (deterministic under envelope).",
+                },
+                "out": {
+                    "type": "string",
+                    "default": "runs/mcp-demo",
+                    "description": "Run directory to write (relative; no ..).",
+                },
+                "buggy": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "If true, enable built-in double-send mutant for demos.",
+                },
+                "invariant": {
+                    "type": "string",
+                    "default": "no_double_send",
+                    "description": "Invariant id checked after the run (observation only).",
+                },
+                "steps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200000,
+                    "default": 500,
+                    "description": "Max simulated steps before budget stop.",
+                },
                 "scenario": {
                     "type": "string",
-                    "description": "Optional scenario.json path (relative; no ..)",
+                    "description": "Optional scenario.json path (relative; no ..).",
                 },
                 "net": {
                     "type": "string",
                     "enum": ["local", "replay"],
                     "default": "local",
-                    "description": "hybrid/live egress not available via MCP in 0.1.5",
+                    "description": "MCP net mode: local|replay only (hybrid/live forbidden here).",
                 },
                 "session_id": {
                     "type": "string",
-                    "description": "Optional honesty ledger session id",
+                    "description": "Optional honesty ledger session id to append an observation.",
                 },
                 "dry_run": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Return plan_v1 only (no execution)",
+                    "description": "If true, return plan_v1 only — no execution, no bundle write.",
                 },
             },
         },
     },
     {
         "name": "chronoforge_shrink_verify",
+        "title": "Shrink + verify mutant",
         "description": (
-            "Shrink failing double-send mutant and re-exec verify. "
-            "verified=true means failure signature matched — not PASS."
+            "Shrink a failing double-send mutant (by send or choice) then re-exec to verify "
+            "the reduced witness; returns failure_id/shrink_hash when verified. Use after "
+            "chronoforge_run finds a counterexample and you need a smaller repro. Not a "
+            "fresh explore run (chronoforge_run), not bundle fingerprint verify "
+            "(chronoforge_verify_bundle), not dual-run doctor (chronoforge_doctor), not "
+            "case pin sweep (chronoforge_case_check). verified=true means signature matched "
+            "under this envelope — never PASS / soak / minimal-proof. ready=false."
         ),
+        "annotations": _ann("Shrink + verify mutant", read_only=False, idempotent=False),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "seed": {"type": "string", "default": "7"},
-                "by": {"type": "string", "enum": ["send", "choice"], "default": "send"},
-                "invariant": {"type": "string", "default": "no_double_send"},
-                "verify": {"type": "boolean", "default": True},
-                "out": {"type": "string", "default": "runs/mcp-shrink.min.json"},
+                "seed": {
+                    "type": "string",
+                    "default": "7",
+                    "description": "Seed for the buggy mutant shrink search.",
+                },
+                "by": {
+                    "type": "string",
+                    "enum": ["send", "choice"],
+                    "default": "send",
+                    "description": "Shrink axis: effect.send list or choice sequence.",
+                },
+                "invariant": {
+                    "type": "string",
+                    "default": "no_double_send",
+                    "description": "Invariant id the shrink must still violate.",
+                },
+                "verify": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "If true, re-exec the shrunk witness (recommended).",
+                },
+                "out": {
+                    "type": "string",
+                    "default": "runs/mcp-shrink.min.json",
+                    "description": "Path for shrink report JSON (relative; no ..).",
+                },
             },
         },
     },
     {
         "name": "chronoforge_verify_bundle",
+        "title": "Verify bundle fingerprint",
         "description": (
-            "Verify bundle.json fingerprint / schema. ok≠PASS. ready=false."
+            "Re-check an on-disk bundle.json (or run dir) fingerprint, schema_version, and "
+            "envelope stamp; returns ok/issues. Use when validating a saved witness before "
+            "repro or CI. Not executing a new sim (chronoforge_run), not shrink "
+            "(chronoforge_shrink_verify), not dual-run equality (chronoforge_doctor), not "
+            "reading honesty ledger (chronoforge_honesty_ledger). ok=true means bytes/schema "
+            "matched the check — never PASS / authorship / soak. ready=false."
         ),
+        "annotations": _ann("Verify bundle fingerprint"),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -96,49 +177,88 @@ _TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "Path to bundle.json or run dir containing it",
+                    "description": "Path to bundle.json or run directory containing it (no ..).",
                 },
-                "strict": {"type": "boolean", "default": False},
+                "strict": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "If true, treat soft warnings as hard issues.",
+                },
             },
         },
     },
     {
         "name": "chronoforge_doctor",
+        "title": "Dual-run doctor / envelope",
         "description": (
-            "Dual-run determinism doctor (+ optional env envelope). "
-            "ok=true means hashes matched — never PASS / soak."
+            "Run dual-run determinism doctor (two inbox runs, compare trace_hash) or, with "
+            "determinism=true, return env + envelope_v1 lite snapshot only. Use to see if "
+            "two runs match or to inspect PYTHONHASHSEED/TZ/envelope_hash. Not a full sim "
+            "bundle write (chronoforge_run), not shrink (chronoforge_shrink_verify), not "
+            "capabilities prose (chronoforge_honesty), not package version "
+            "(chronoforge_version). ok=true / matching hashes = observation under envelope — "
+            "never PASS / soak. ready=false."
         ),
+        "annotations": _ann("Dual-run doctor / envelope"),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "seed": {"type": "string", "default": "42"},
-                "buggy": {"type": "boolean", "default": False},
+                "seed": {
+                    "type": "string",
+                    "default": "42",
+                    "description": "Seed for dual-run doctor when determinism=false.",
+                },
+                "buggy": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "If true, dual-run uses the built-in double-send mutant.",
+                },
                 "determinism": {
                     "type": "boolean",
                     "default": False,
-                    "description": "If true, return env/envelope snapshot only",
+                    "description": "If true, skip dual-run and return env/envelope snapshot only.",
                 },
             },
         },
     },
     {
         "name": "chronoforge_honesty",
+        "title": "Honesty matrix + gap_table",
         "description": (
-            "Honesty / capabilities matrix: what ChronoForge models vs does not claim. "
-            "ready=false. Not PASS."
+            "Return the honesty / capabilities matrix plus gap_table (open|lite|closed) and "
+            "explicit non-claims: what ChronoForge models vs peers (hypervisor, disk, Elle). "
+            "Use before asserting readiness or comparing to Antithesis/Elle. Not package "
+            "semver dump (chronoforge_version), not dual-run doctor (chronoforge_doctor), not "
+            "session JSONL ledger (chronoforge_honesty_ledger), not running a sim "
+            "(chronoforge_run). ready always false. Matrix ≠ PASS / ≠ soak / ≠ audit."
         ),
+        "annotations": _ann("Honesty matrix + gap_table"),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "lang": {"type": "string", "enum": ["en", "ru"], "default": "en"},
+                "lang": {
+                    "type": "string",
+                    "enum": ["en", "ru"],
+                    "default": "en",
+                    "description": "Language for human-facing honesty prose (en|ru).",
+                },
             },
         },
     },
     {
         "name": "chronoforge_version",
-        "description": "Package / protocol / cassette+bundle schema versions. ready=false.",
+        "title": "Versions + MCP tool names",
+        "description": (
+            "Return package version, MCP protocol, cassette/bundle schema versions, and the "
+            "declared MCP tool name list. Use to align client expectations or CI pins. Not "
+            "the honesty/capabilities matrix (chronoforge_honesty), not env envelope doctor "
+            "(chronoforge_doctor determinism=true), not verifying a bundle "
+            "(chronoforge_verify_bundle). Versions listed ≠ readiness. ready=false always. "
+            "Not PASS / not soak."
+        ),
+        "annotations": _ann("Versions + MCP tool names"),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -147,80 +267,104 @@ _TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "chronoforge_repro",
+        "title": "Repro saved bundle / case_id",
         "description": (
-            "Re-run a saved bundle/run dir after a code fix (Cursor agent fix-loop). "
-            "same_trace_hash=true usually means the bug still reproduces. ready=false. Not PASS. "
-            "dup-blackbox is a sibling MCP — do not expect its tools here."
+            "Re-run a saved bundle/run dir (or resolve case_id) after a code fix — Cursor "
+            "agent fix-loop. same_trace_hash=true usually means the bug still reproduces. "
+            "Use when checking a fix against a witness. Not first-time explore "
+            "(chronoforge_run), not shrink (chronoforge_shrink_verify), not pin sweep "
+            "(chronoforge_case_check). dup-blackbox is a sibling MCP — do not expect "
+            "blackbox_* tools here; resolve blackbox_ref to a path yourself. ready=false. "
+            "Not PASS."
         ),
+        "annotations": _ann("Repro saved bundle / case_id", read_only=False, idempotent=False),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "bundle.json or run directory (no ..); optional if case_id set",
+                    "description": "bundle.json or run directory (no ..); optional if case_id set.",
                 },
-                "invariant": {"type": "string", "default": "no_double_send"},
+                "invariant": {
+                    "type": "string",
+                    "default": "no_double_send",
+                    "description": "Invariant id to re-check on repro.",
+                },
                 "emit_env": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Include python/platform/version snapshot",
+                    "description": "If true, include python/platform/version snapshot in result.",
                 },
                 "dry_run": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Plan only: seed/expected hash, no execution",
+                    "description": "Plan only: seed/expected hash — no execution.",
                 },
                 "repeat": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
                     "default": 1,
-                    "description": "Consecutive repros; stable=true only if all hashes match",
+                    "description": "Consecutive repros; stable=true only if all hashes match.",
                 },
                 "blackbox_ref": {
                     "type": "string",
                     "description": (
-                        "Optional opaque ref from dup-blackbox. ChronoForge does NOT call "
-                        "BlackBox tools — resolve to a bundle path yourself (see docs/BLACKBOX_BRIDGE.md)."
+                        "Opaque ref from dup-blackbox. ChronoForge does NOT call BlackBox "
+                        "tools — resolve to a bundle path yourself (docs/BLACKBOX_BRIDGE.md)."
                     ),
                 },
                 "case_id": {
                     "type": "string",
-                    "description": "Optional registered case_id; resolves path from .chronoforge/cases/",
+                    "description": "Registered case_id; resolves path from .chronoforge/cases/.",
                 },
                 "session_id": {
                     "type": "string",
-                    "description": "Optional honesty ledger session id to append an observation",
+                    "description": "Optional honesty ledger session id to append an observation.",
                 },
                 "emit_script": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Include copy-paste repro one-liner in script field",
+                    "description": "If true, include copy-paste repro one-liner in script field.",
                 },
             },
         },
     },
     {
         "name": "chronoforge_honesty_ledger",
+        "title": "Read honesty session ledger",
         "description": (
-            "Read honesty session JSONL ledger (observation journal). ready=false. Not PASS / not audit."
+            "Read an honesty session JSONL ledger (append-only observation journal) by "
+            "session_id. Use to inspect prior operator/MCP observations for one session. "
+            "Not the capabilities matrix (chronoforge_honesty), not dual-run doctor "
+            "(chronoforge_doctor), not writing a new sim (chronoforge_run). Ledger bytes ≠ "
+            "audit ≠ PASS ≠ soak. ready=false."
         ),
+        "annotations": _ann("Read honesty session ledger"),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["session_id"],
             "properties": {
-                "session_id": {"type": "string"},
+                "session_id": {
+                    "type": "string",
+                    "description": "Honesty ledger session id previously used on run/repro.",
+                },
             },
         },
     },
     {
         "name": "chronoforge_case_check",
+        "title": "Check all case pins",
         "description": (
-            "Re-run all case pins (expect fail|pass). Exit PIN_VIOLATION on mismatch. "
-            "ready=false. Anti-regression observation — not PASS."
+            "Re-run all registered case pins (expect fail|pass) and report mismatches "
+            "(PIN_VIOLATION). Use for anti-regression sweeps after code changes. Not a "
+            "single repro (chronoforge_repro), not shrink (chronoforge_shrink_verify), not "
+            "honesty matrix (chronoforge_honesty). Pin check is observation only — never "
+            "PASS. ready=false."
         ),
+        "annotations": _ann("Check all case pins", read_only=False, idempotent=False),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -228,6 +372,23 @@ _TOOLS: list[dict[str, Any]] = [
         },
     },
 ]
+
+
+def _normalize_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for raw in tools:
+        tool = dict(raw)
+        ann = dict(tool.get("annotations") or {})
+        title = str(tool.get("title") or ann.get("title") or "").strip()
+        if title:
+            ann["title"] = title
+            tool["title"] = title
+        tool["annotations"] = ann
+        out.append(tool)
+    return out
+
+
+_TOOLS: list[dict[str, Any]] = _normalize_tools(_TOOLS_RAW)
 
 
 def _safe_path(raw: str | None, *, field: str) -> Path | None:

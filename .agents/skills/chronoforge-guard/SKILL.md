@@ -8,7 +8,7 @@ license: MIT
 compatibility: Local; sibling of dup-blackbox (no MCP tool merge).
 metadata:
   author: dup-labs
-  version: "0.1.12"
+  version: "0.1.13"
   product: dup-chronoforge
 ---
 

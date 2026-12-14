@@ -3,7 +3,7 @@
   "name": "io.github.Gruver87/dup-chronoforge",
   "title": "DUP ChronoForge",
   "description": "Deterministic agent-stack simulator MCP (run / shrink --verify / verify-bundle / doctor). ready=false. Not PASS. DUP Labs.",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "repository": {
     "url": "https://github.com/Gruver87/dup-chronoforge",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "pypi",
       "identifier": "dup-chronoforge",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
