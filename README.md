@@ -3,6 +3,7 @@
 [![DUP ChronoForge MCP server – card on Glama](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge)
 [![DUP ChronoForge MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge/badges/score.svg)](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge)
 [![PyPI](https://img.shields.io/pypi/v/dup-chronoforge.svg)](https://pypi.org/project/dup-chronoforge/)
+[![DUP ChronoForge — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-gruver87-dup-chronoforge?utm_source=badge)
 
 **Deterministic simulator for agent stacks** — virtual time, seeded scheduler, LLM/tool cassettes, schedule shrinking, doctor, bundles, explore, MCP.
 
