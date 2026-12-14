@@ -130,6 +130,20 @@ def check_run(result: dict[str, Any], invariant_id: str = "no_double_send") -> d
     }
 
 
+def _stamp_failure(report: dict[str, Any], *, check: dict[str, Any], invariant_id: str) -> dict[str, Any]:
+    from chronoforge.failure import make_failure_id, make_shrink_hash
+
+    report["failure_id"] = make_failure_id(
+        invariant=invariant_id,
+        witness=check.get("witness"),
+        vacuity=check.get("vacuity"),
+        buggy=True,
+    )
+    report["shrink_hash"] = make_shrink_hash(report)
+    report.setdefault("ready", False)
+    return report
+
+
 def shrink_failing_inbox(
     *,
     seed: int | str,
@@ -149,7 +163,11 @@ def shrink_failing_inbox(
     )
     check = check_run(base, invariant_id)
     if check["ok"]:
-        return {"shrunk": False, "reason": "no failure under mutant", "check": check, "by": by}
+        return _stamp_failure(
+            {"shrunk": False, "reason": "no failure under mutant", "check": check, "by": by},
+            check=check,
+            invariant_id=invariant_id,
+        )
 
     if by == "choice":
         log = ChoiceLog()
@@ -190,7 +208,7 @@ def shrink_failing_inbox(
         }
         if verify:
             report.update(_verify_shrink(seed, chaos, invariant_id, base_hash=base["trace_hash"]))
-        return report
+        return _stamp_failure(report, check=check, invariant_id=invariant_id)
 
     send_events = [dict(e) for e in base["events"] if e.get("kind") == "effect.send"]
 
@@ -221,7 +239,7 @@ def shrink_failing_inbox(
     }
     if verify:
         out.update(_verify_shrink(seed, chaos, invariant_id, base_hash=base["trace_hash"]))
-    return out
+    return _stamp_failure(out, check=check, invariant_id=invariant_id)
 
 
 def _verify_shrink(

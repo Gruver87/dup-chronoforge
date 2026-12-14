@@ -46,11 +46,14 @@ class Cassette:
     def save(self, path: Path | str | None = None) -> Path:
         dest = Path(path or self.path or "cassette.json")
         dest.parent.mkdir(parents=True, exist_ok=True)
+        redacted_entries, redacted_keys = redact_cassette_entries(self._entries)
         payload = {
             "schema": CASSETTE_SCHEMA,
             "schema_version": CASSETTE_SCHEMA_VERSION,
-            "entries": self._entries,
+            "entries": redacted_entries,
             "stats": self.stats(),
+            "redacted_keys": redacted_keys,
+            "redaction_version": 1,
             "honesty": "Cassette is recorded bytes — not PASS / not soak.",
         }
         dest.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -91,6 +94,41 @@ class Cassette:
             if k in self._entries:
                 out._entries[k] = self._entries[k]
         return out
+
+
+_SECRET_KEY_MARKERS = (
+    "KEY",
+    "TOKEN",
+    "SECRET",
+    "PASSWORD",
+    "PASSWD",
+    "AUTHORIZATION",
+    "CREDENTIAL",
+    "API_KEY",
+)
+
+
+def _redact_obj(obj: Any, found: list[str]) -> Any:
+    if isinstance(obj, dict):
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            ku = str(k).upper()
+            if any(m in ku for m in _SECRET_KEY_MARKERS):
+                found.append(str(k))
+                out[k] = "<redacted>"
+            else:
+                out[k] = _redact_obj(v, found)
+        return out
+    if isinstance(obj, list):
+        return [_redact_obj(x, found) for x in obj]
+    return obj
+
+
+def redact_cassette_entries(entries: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Redact secret-like *keys* in request/response before save. Values never logged here."""
+    found: list[str] = []
+    out = {k: _redact_obj(v, found) for k, v in entries.items()}
+    return out, sorted(set(found))
 
 
 def validate_cassette_data(data: Any, *, strict_schema: bool = False) -> list[str]:

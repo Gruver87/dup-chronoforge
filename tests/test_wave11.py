@@ -24,8 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestVersion(unittest.TestCase):
-    def test_version_0111(self) -> None:
-        self.assertEqual(__version__, "0.1.11")
+    def test_version_at_least_0111(self) -> None:
+        parts = [int(x) for x in __version__.split(".")]
+        self.assertGreaterEqual(parts, [0, 1, 11])
 
 
 class TestFailpoints(unittest.TestCase):
@@ -120,7 +121,9 @@ class TestGaps(unittest.TestCase):
         self.assertEqual(by_id["replay_contract_v1"]["fixed_in"], "0.1.11")
         self.assertEqual(by_id["case_pins"]["fixed_in"], "0.1.11")
         self.assertEqual(by_id["failpoints_buggify"]["fixed_in"], "0.1.11")
-        self.assertIsNone(by_id["elle_history_checker"]["fixed_in"])
+        # elle/fork lite closed in 0.1.12; full models remain open
+        self.assertEqual(by_id["elle_history_checker"]["fixed_in"], "0.1.12")
+        self.assertIsNone(by_id["elle_full_models"]["fixed_in"])
 
 
 if __name__ == "__main__":

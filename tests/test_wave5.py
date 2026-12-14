@@ -42,6 +42,7 @@ class TestMcpPackaging(unittest.TestCase):
                 "chronoforge_honesty_ledger",
                 "chronoforge_version",
                 "chronoforge_repro",
+                "chronoforge_case_check",
             },
         )
 

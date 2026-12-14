@@ -71,6 +71,14 @@ def next_steps(exit_code: int, *, context: dict[str, Any] | None = None) -> list
         XC.PLAN_ONLY: [
             "Remove --plan and run for real, or act on plan.seeds / plan.budget",
         ],
+        XC.HISTORY_ANOMALY: [
+            "chronoforge history-check PATH --format json",
+            "Inspect anomalies[] / vacuous — not a linearizability certificate",
+        ],
+        XC.FORK_INVALID: [
+            "chronoforge fork RUN --at N --choose V  # N within 0..len(choices)",
+            "Ensure choices.json exists in the run dir",
+        ],
     }
     steps = list(table.get(code, ["chronoforge honesty --json", "docs/TROUBLESHOOTING.md"]))
     if case_id:

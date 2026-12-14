@@ -58,6 +58,8 @@ chronoforge case pin <case_id> --expect fail
 chronoforge case check
 chronoforge explore --plan --buggy
 chronoforge repro runs/fail --emit-script
+chronoforge history-check path/to/history.json --model rw-register
+chronoforge fork runs/fail --at 1 --choose alt
 chronoforge mcp --selftest
 # In Cursor after a code fix: MCP tool chronoforge_repro { "path": "runs/fail" }
 # BlackBox (optional sibling MCP): docs/BLACKBOX_BRIDGE.md — do not merge tools

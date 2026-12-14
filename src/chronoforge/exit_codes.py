@@ -22,6 +22,8 @@ CASSETTE_INVALID = 73
 BUDGET_EXHAUSTED = 42
 PIN_VIOLATION = 44
 PLAN_ONLY = 45
+HISTORY_ANOMALY = 46
+FORK_INVALID = 47
 SCHEMA_MISMATCH = 74
 
 TABLE: dict[int, str] = {
@@ -44,5 +46,7 @@ TABLE: dict[int, str] = {
     BUDGET_EXHAUSTED: "BUDGET_EXHAUSTED (explore budget, no verified bug — not PASS)",
     PIN_VIOLATION: "PIN_VIOLATION (case pin expect mismatch — not PASS)",
     PLAN_ONLY: "PLAN_ONLY (explore --plan / dry-run — not executed)",
+    HISTORY_ANOMALY: "HISTORY_ANOMALY (history-check named anomaly / vacuous — not PASS)",
+    FORK_INVALID: "FORK_INVALID (fork --at out of range / incompatible prefix)",
     SCHEMA_MISMATCH: "SCHEMA_MISMATCH (cassette/bundle schema_version)",
 }

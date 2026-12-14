@@ -278,6 +278,8 @@ def cmd_shrink(args: argparse.Namespace) -> int:
         "diff": payload.get("diff"),
         "minimized_sends": payload.get("minimized_sends"),
         "minimized": payload.get("minimized"),
+        "failure_id": payload.get("failure_id"),
+        "shrink_hash": payload.get("shrink_hash"),
         "ready": False,
     }
     _emit(args, summary)
@@ -416,6 +418,31 @@ def cmd_case_check(args: argparse.Namespace) -> int:
     report = check_all_pins()
     code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.PIN_VIOLATION
     _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_history_check(args: argparse.Namespace) -> int:
+    from chronoforge.history_check import check_history
+
+    report = check_history(args.path, model=getattr(args, "model", None))
+    if report.get("code") == "unsupported_model":
+        code = XC.USAGE_CONFIG
+    elif report.get("vacuous") and not report.get("anomalies"):
+        code = XC.VACUOUS
+    elif report.get("ok"):
+        code = XC.NO_COUNTEREXAMPLE
+    else:
+        code = XC.HISTORY_ANOMALY
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_fork(args: argparse.Namespace) -> int:
+    from chronoforge.fork import fork_from_run
+
+    plan = fork_from_run(args.run, at=int(args.at), choose=args.choose)
+    code = XC.NO_COUNTEREXAMPLE if plan.get("ok") else XC.FORK_INVALID
+    _emit(args, plan, exit_code=code)
     return code
 
 
@@ -649,6 +676,24 @@ def build_parser() -> argparse.ArgumentParser:
     cchk = case_sub.add_parser("check", help="re-run all pins (exit 44 on violation)")
     cchk.add_argument("--format", default="json", choices=["json", "ndjson"])
     cchk.set_defaults(func=cmd_case_check)
+
+    hc = sub.add_parser("history-check", help="Elle-lite history anomalies (not PASS)")
+    hc.add_argument("path", help="JSON history file (ops list or {model,ops})")
+    hc.add_argument(
+        "--model",
+        default=None,
+        choices=["list-append", "rw-register"],
+        help="override model (default from file or list-append)",
+    )
+    hc.add_argument("--format", default="json", choices=["json", "ndjson"])
+    hc.set_defaults(func=cmd_history_check)
+
+    fk = sub.add_parser("fork", help="fork-lite plan from choices prefix (not executed)")
+    fk.add_argument("run", help="run directory with choices.json / bundle.json")
+    fk.add_argument("--at", type=int, required=True, help="prefix length / fork index")
+    fk.add_argument("--choose", required=True, help="branch choice value")
+    fk.add_argument("--format", default="json", choices=["json", "ndjson"])
+    fk.set_defaults(func=cmd_fork)
 
     hon = sub.add_parser("honesty", help="print honesty matrix")
     hon.add_argument("--json", action="store_true")

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.12 — 2026-12-15
+
+Wave12 **failure_id + history-check + fork-lite** (DeepSeek + Qwen Max + principal):
+
+- `failure_id` / `shrink_hash` on shrink reports
+- CLI `history-check` (list-append + rw-register lite); exit 46
+- CLI `fork` plan from choices prefix; exit 47
+- Cassette save redacts secret-like keys; repro drift → `divergence_point`
+- MCP `chronoforge_case_check`
+- GAPS: elle/fork lite + triage/redaction closed; full Elle/multiverse LATER
+
+Not PASS. Not soak. `ready=false`.
+
 ## 0.1.11 — 2026-12-15
 
 Wave11 **replay_contract + pins + failpoints + nextstep** (DeepSeek + Qwen Max + principal):

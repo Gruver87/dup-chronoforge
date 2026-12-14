@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "chronoforge": {
+      "command": "D:\\DUP_Projects\\dup-chronoforge\\.venv\\Scripts\\chronoforge.exe",
+      "args": ["mcp"],
+      "env": {
+        "PYTHONHASHSEED": "0"
+      }
+    },
+    "blackbox": {
+      "command": "uvx",
+      "args": ["--from", "dup-blackbox", "dup-blackbox-mcp"]
+    }
+  }
+}

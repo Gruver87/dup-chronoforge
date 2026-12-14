@@ -129,6 +129,14 @@ def repro_bundle(
         "path": str(path),
         "replay_contract_version": rcv if rcv is not None else 1,
         "diff": None if same else {"expected_trace_hash": expected, "got_trace_hash": got},
+        "divergence_point": None
+        if same
+        else {
+            "field": "trace_hash",
+            "expected_digest": expected,
+            "actual_digest": got,
+            "event_kind": "trace",
+        },
         "ready": False,
         "honesty": (
             "repro matches bytes under this envelope — not PASS. "

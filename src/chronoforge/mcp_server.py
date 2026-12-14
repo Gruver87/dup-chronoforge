@@ -215,6 +215,18 @@ _TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "chronoforge_case_check",
+        "description": (
+            "Re-run all case pins (expect fail|pass). Exit PIN_VIOLATION on mismatch. "
+            "ready=false. Anti-regression observation — not PASS."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {},
+        },
+    },
 ]
 
 
@@ -302,6 +314,15 @@ def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if not sid:
             return _err("session_id required", exit_code=60, code="USAGE_CONFIG")
         return _ok({"ok": True, "tool": name, **read_ledger(sid)})
+
+    if name == "chronoforge_case_check":
+        from chronoforge.exit_codes import PIN_VIOLATION
+        from chronoforge.pins import check_all_pins
+
+        report = check_all_pins()
+        report["tool"] = name
+        code = 0 if report.get("ok") else PIN_VIOLATION
+        return _ok(report, exit_code=code)
 
     if name == "chronoforge_repro":
         from chronoforge.cases import load_case, register_case
