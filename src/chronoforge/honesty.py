@@ -22,13 +22,18 @@ MATRIX: list[dict[str, str]] = [
     },
     {
         "layer": "network",
-        "modeled": "sim mailbox + partition (in-process)",
-        "not_modeled": "real TCP/UDP, DNS, TLS, kernel buffers",
+        "modeled": "sim mailbox + partition; hybrid egress deny-by-default + allowlist + cassette",
+        "not_modeled": "unrestricted sockets, open redirect chains, production CDN fidelity",
     },
     {
         "layer": "disk / FS",
-        "modeled": "no",
+        "modeled": "no (deferred)",
         "not_modeled": "fsync order, corruption, partial writes",
+    },
+    {
+        "layer": "rust accel",
+        "modeled": "optional crate skeleton; Python is reference",
+        "not_modeled": "required native wheel for install",
     },
     {
         "layer": "hypervisor",

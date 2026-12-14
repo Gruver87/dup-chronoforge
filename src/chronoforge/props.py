@@ -82,16 +82,70 @@ def budget_not_exceeded(max_tokens: int) -> Invariant:
     return Invariant("budget_not_exceeded", _check)
 
 
+def no_starvation(window: int = 3) -> Invariant:
+    """Fail if a task spawns and no progress (run/done) appears within ``window`` events after."""
+
+    def _check(events: list[dict[str, Any]], world: dict[str, Any]) -> InvariantResult:
+        for i, ev in enumerate(events):
+            if ev.get("kind") != "task.spawn":
+                continue
+            tid = ev.get("task_id")
+            progress = False
+            for later in events[i + 1 : i + 1 + max(window, 1)]:
+                if later.get("task_id") == tid and later.get("kind") in (
+                    "task.done",
+                    "effect.send",
+                    "llm.call",
+                ):
+                    progress = True
+                    break
+                if later.get("kind") == "fault.crash" and later.get("task_id") == tid:
+                    progress = True  # crash is an observed outcome
+                    break
+            if not progress:
+                return InvariantResult(
+                    False,
+                    "no_starvation",
+                    f"task {tid} made no progress within {window} events",
+                    {"task_id": tid, "spawn_i": i},
+                )
+        return InvariantResult(True, "no_starvation", "no starvation window observed")
+
+    return Invariant("no_starvation", _check)
+
+
+def progress_or_quiescent() -> Invariant:
+    """Fail if there are pending inbox messages but zero effect.send in the whole trace."""
+
+    def _check(events: list[dict[str, Any]], world: dict[str, Any]) -> InvariantResult:
+        inbox = list((world or {}).get("inbox") or [])
+        sends = sum(1 for e in events if e.get("kind") == "effect.send")
+        if inbox and sends == 0:
+            return InvariantResult(
+                False,
+                "progress_or_quiescent",
+                f"inbox left {inbox} with zero sends — stuck / no progress",
+                {"inbox": inbox},
+            )
+        return InvariantResult(True, "progress_or_quiescent", "progress or empty inbox")
+
+    return Invariant("progress_or_quiescent", _check)
+
+
 REGISTRY: dict[str, Callable[..., Invariant]] = {
     "no_double_send": no_double_send,
     "no_orphan_tasks": no_orphan_tasks,
     "budget_not_exceeded": lambda: budget_not_exceeded(1000),
+    "no_starvation": lambda: no_starvation(3),
+    "progress_or_quiescent": progress_or_quiescent,
 }
 
 
 def get_invariant(name: str, **kwargs: Any) -> Invariant:
     if name == "budget_not_exceeded":
         return budget_not_exceeded(int(kwargs.get("max_tokens", 1000)))
+    if name == "no_starvation":
+        return no_starvation(int(kwargs.get("window", 3)))
     factory = REGISTRY.get(name)
     if factory is None:
         raise KeyError(f"unknown invariant: {name}")

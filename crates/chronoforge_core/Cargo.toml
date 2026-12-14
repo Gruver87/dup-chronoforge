@@ -1,0 +1,20 @@
+[package]
+name = "chronoforge_core"
+version = "0.1.2"
+edition = "2021"
+description = "Optional Rust acceleration for DUP ChronoForge (PyO3). Python remains the reference."
+license = "MIT"
+
+[lib]
+name = "chronoforge_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Optional build: `maturin develop` when Rust toolchain present.
+# Kept minimal — real PyO3 wiring lands when `[fast]` extra is used.
+pyo3 = { version = "0.22", features = ["extension-module", "abi3-py311"], optional = true }
+blake3 = { version = "1.5", optional = true }
+
+[features]
+default = []
+python = ["pyo3", "blake3"]

@@ -13,13 +13,16 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 ```bash
 pip install -e .
 chronoforge honesty
+chronoforge console --out docs/honesty.html
 chronoforge doctor --seed 42 --ci
-chronoforge run --seed 42 --out runs/demo --explain
+chronoforge run --seed 42 --out runs/demo --explain --net local
 chronoforge run --seed 7 --buggy --out runs/fail --explain
 chronoforge explain runs/fail/bundle.json
-chronoforge shrink --seed 7 --out runs/fail.min.json
+chronoforge shrink --seed 7 --by send --out runs/fail.min.json
+chronoforge shrink --seed 7 --by choice --out runs/fail.choice.min.json
 chronoforge explore --seed 1 --count 20 --buggy --out runs/hit
 chronoforge lint examples/dirty_agent.py
+# hybrid egress (opt-in): --net hybrid --egress-allow=api.example.com --egress-cassette=c.json
 ```
 
 PowerShell: same commands from `D:\DUP_Projects\dup-chronoforge`.
@@ -47,12 +50,15 @@ Full matrix: `chronoforge honesty --json`
 | `trace` | Canonical event log + `trace_hash` |
 | `faults` | Seeded timeout/dupe/drop/reorder/**crash** |
 | `network` | SimNetwork mailbox + partition |
+| `egress` | Hybrid local/replay/hybrid + SSRF + offline guard |
+| `choices` | ChoiceLog + shrink `--by choice` |
+| `accel` | Optional Rust skeleton; Python is reference |
 | `doctor` | Dual-run determinism + first divergence |
 | `bundle` | Hand-off witness (`bundle.json` + fingerprint) |
 | `explore` | Search derived seeds until failure |
 | `explain` | Plain-language EN/RU for beginners |
-| `shrink` | Minimize failing send-witness |
-| `props` | Invariants |
+| `shrink` | Minimize failing send/choice witness |
+| `props` | Safety + liveness invariants |
 | `boundary` | Lint against raw `time`/`random`/`uuid4`/sockets |
 
 ## Peers (discipline, not clones)

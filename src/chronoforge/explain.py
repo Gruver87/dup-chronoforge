@@ -21,6 +21,13 @@ _RU = {
     "ok": "Инвариант на этом прогоне не нарушен. Это наблюдение по байтам трассы — не PASS и не soak.",
     "doctor_ok": "Два прогона с одним seed дали одинаковый trace_hash — харнесс выглядит детерминированным на этом сценарии.",
     "doctor_bad": "Два прогона разошлись. Сначала чините недетерминизм (time/random/uuid/set order), потом баг агента.",
+    "no_starvation": (
+        "Инвариант no_starvation: задача стартовала, но не показала прогресс в окне событий "
+        "(нет send/llm/done). Возможны partition, crash без рестарта или вечный wait."
+    ),
+    "progress_or_quiescent": (
+        "В inbox остались сообщения, а effect.send не было — стек «залип» без прогресса."
+    ),
 }
 
 
@@ -38,6 +45,13 @@ _EN = {
     "ok": "No invariant violation on this run. Observed bytes only — not PASS / not soak.",
     "doctor_ok": "Two runs with the same seed produced the same trace_hash — harness looks deterministic here.",
     "doctor_bad": "Two runs diverged. Fix nondeterminism first (time/random/uuid/set order), then the agent bug.",
+    "no_starvation": (
+        "Invariant no_starvation: a task spawned but showed no progress in the event window "
+        "(no send/llm/done). Often partition, crash-without-restart, or endless wait."
+    ),
+    "progress_or_quiescent": (
+        "Inbox still has messages but zero effect.send — the stack made no progress."
+    ),
 }
 
 

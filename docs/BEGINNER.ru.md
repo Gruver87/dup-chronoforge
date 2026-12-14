@@ -31,9 +31,12 @@ chronoforge doctor --seed 42 --ci --lang ru
 chronoforge run --seed 7 --buggy --out runs/fail --explain --lang ru
 chronoforge explain runs/fail/bundle.json --lang ru
 
-# 5) сжать свидетель
-chronoforge shrink --seed 7 --out runs/fail.min.json
+# 5) сжать свидетель (send или choice)
+chronoforge shrink --seed 7 --by send --out runs/fail.min.json
+chronoforge console --out docs/honesty.html
 ```
+
+Сеть по умолчанию **локальная** (`--net local`). Выход наружу — только явный hybrid (см. `docs/NET_POLICY.md`).
 
 ## Если doctor красный
 

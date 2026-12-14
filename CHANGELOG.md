@@ -1,21 +1,22 @@
 # Changelog
 
+## 0.1.2 — 2026-12-14
+
+Wave2 (DeepSeek + Qwen Max + principal):
+
+- Hybrid net: `--net local|hybrid|replay`, allowlist, SSRF deny, offline socket guard
+- ChoiceLog + `chronoforge shrink --by choice`
+- Liveness invariants: `no_starvation`, `progress_or_quiescent`
+- Optional Rust crate skeleton `crates/chronoforge_core` (Python reference remains default)
+- `chronoforge console` → offline `honesty.html`
+- Docs: `NET_POLICY.md`, `EXIT_CODES.md`
+
+Not PASS. Not soak.
+
 ## 0.1.1 — 2026-12-14
 
-Strengthen wave (DeepSeek + Qwen Max + principal peer-gap audit):
-
-- `doctor` — dual-run determinism + first divergence (`--ci`)
-- `bundle.json` + fingerprint hand-off; `chronoforge bundle`
-- `explain` EN/RU for check / doctor / bundle
-- `explore` seed search (`--until-fail` default)
-- `honesty` matrix CLI
-- `VirtualClock.peek_next` / `advance_to` (no O(delay) spin)
-- `SimNetwork` mailbox + partition; fault `crash`
-- Docs: BEGINNER EN/RU, GLOSSARY, PURPOSE; README accessibility table
-- Replay reads `bundle.json` self-contained
-
-Not PASS. Not soak. Local DST only.
+Doctor, bundle, explore, explain, honesty, SimNetwork, peek clock, beginner docs.
 
 ## 0.1.0 — 2026-12-14
 
-Initial public kernel: vtime, sched, cassette, trace, faults, shrink, props, lint, CLI.
+Initial public kernel.

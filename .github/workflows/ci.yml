@@ -20,12 +20,21 @@ jobs:
       - name: CLI smoke
         run: |
           chronoforge honesty --json
+          chronoforge console --out docs/honesty.html
           chronoforge doctor --seed 42 --ci
-          chronoforge run --seed 42 --out runs/ci-demo --explain
+          chronoforge run --seed 42 --out runs/ci-demo --explain --net local
           test -f runs/ci-demo/bundle.json
           chronoforge replay runs/ci-demo --ci
-          chronoforge shrink --seed 7 --out runs/ci.min.json
+          chronoforge shrink --seed 7 --by send --out runs/ci.min.json
+          chronoforge shrink --seed 7 --by choice --out runs/ci.choice.min.json
           chronoforge explore --seed 1 --count 10 --buggy --out runs/ci-hit
+      - name: Rust crate skeleton (optional)
+        run: |
+          if command -v cargo >/dev/null 2>&1; then
+            cargo test --manifest-path crates/chronoforge_core/Cargo.toml
+          else
+            echo "cargo not installed — Python reference only (expected)"
+          fi
           set +e
           chronoforge lint examples/dirty_agent.py
           code=$?

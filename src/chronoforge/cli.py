@@ -9,15 +9,18 @@ from pathlib import Path
 from typing import Any
 
 from chronoforge import __version__
+from chronoforge.accel import backend_info
 from chronoforge.boundary import lint_file
 from chronoforge.bundle import read_bundle, verify_bundle, write_bundle
 from chronoforge.cassette import Cassette
 from chronoforge.doctor import doctor_inbox
+from chronoforge.egress import EgressPolicy, NetMode, OfflineGuard, parse_net_mode
 from chronoforge.explain import explain_bundle, explain_check, explain_doctor
 from chronoforge.explore import explore_seeds
 from chronoforge.fingerprint import build_fingerprint
 from chronoforge.harness import check_run, run_inbox_agent, run_scenario_file, shrink_failing_inbox
 from chronoforge.honesty import honesty_report, honesty_text
+from chronoforge.report_html import write_honesty_html
 from chronoforge.trace import TraceLog
 
 
@@ -51,22 +54,46 @@ def _save_trace(result: dict[str, Any], out_dir: Path) -> TraceLog:
     return tr
 
 
+def _policy_from_args(args: argparse.Namespace) -> EgressPolicy:
+    mode = parse_net_mode(getattr(args, "net", None))
+    allow = [x.strip() for x in (getattr(args, "egress_allow", "") or "").split(",") if x.strip()]
+    deny = [x.strip() for x in (getattr(args, "egress_deny", "") or "").split(",") if x.strip()]
+    cassette = getattr(args, "egress_cassette", "") or ""
+    if mode == NetMode.HYBRID and not allow:
+        raise SystemExit("hybrid net requires --egress-allow=host1,host2 (fail-closed)")
+    if mode == NetMode.HYBRID and not cassette:
+        raise SystemExit("hybrid net requires --egress-cassette=PATH (fail-closed)")
+    return EgressPolicy(
+        mode=mode,
+        allowlist=allow,
+        denylist=deny,
+        cassette_path=Path(cassette) if cassette else None,
+    )
+
+
 def cmd_run(args: argparse.Namespace) -> int:
+    policy = _policy_from_args(args)
     chaos = _parse_chaos(args.chaos)
     cas = Cassette(mode="record")
     if args.cassette and Path(args.cassette).exists() and args.replay_cassette:
         cas = Cassette(args.cassette, mode="strict")
     scenario = args.scenario or None
-    if scenario:
-        result = run_scenario_file(scenario, seed=args.seed)
-    else:
-        result = run_inbox_agent(
-            seed=args.seed,
-            cassette=cas,
-            chaos=chaos,
-            buggy_double_send=bool(args.buggy),
-            max_steps=args.steps,
-        )
+    guard = OfflineGuard()
+    if policy.mode in (NetMode.LOCAL, NetMode.REPLAY):
+        guard.enable()
+    try:
+        if scenario:
+            result = run_scenario_file(scenario, seed=args.seed)
+        else:
+            result = run_inbox_agent(
+                seed=args.seed,
+                cassette=cas,
+                chaos=chaos,
+                buggy_double_send=bool(args.buggy),
+                max_steps=args.steps,
+            )
+    finally:
+        guard.disable()
     if args.cassette and cas.mode == "record":
         cas.save(args.cassette)
     out_dir = Path(args.out)
@@ -77,7 +104,19 @@ def cmd_run(args: argparse.Namespace) -> int:
         agent_paths=[Path("examples/inbox_agent.py")] if Path("examples/inbox_agent.py").exists() else [],
         scenario_path=scenario,
     )
-    _write_json(out_dir / "run.json", {k: v for k, v in result.items() if k != "events"} | {"seed": args.seed, "fingerprint": fp})
+    if result.get("choices"):
+        _write_json(out_dir / "choices.json", {"schema": "dup.chronoforge.choice_log/1", "choices": result["choices"]})
+    _write_json(
+        out_dir / "run.json",
+        {k: v for k, v in result.items() if k != "events"}
+        | {
+            "seed": args.seed,
+            "fingerprint": fp,
+            "net": policy.mode.value,
+            "policy_hash": policy.policy_hash(),
+            "offline_blocks": guard.blocks,
+        },
+    )
     _write_json(out_dir / "check.json", check)
     write_bundle(
         out_dir,
@@ -89,7 +128,13 @@ def cmd_run(args: argparse.Namespace) -> int:
         chaos=chaos,
         buggy_double_send=bool(args.buggy),
     )
-    payload = {"trace_hash": result["trace_hash"], "check": check, "out": str(out_dir), "ready": False}
+    payload = {
+        "trace_hash": result["trace_hash"],
+        "check": check,
+        "out": str(out_dir),
+        "net": policy.mode.value,
+        "ready": False,
+    }
     if args.explain:
         payload["explain"] = explain_check(check, lang=args.lang)
     print(json.dumps(payload, indent=2, ensure_ascii=False))
@@ -155,10 +200,27 @@ def cmd_replay(args: argparse.Namespace) -> int:
 
 
 def cmd_shrink(args: argparse.Namespace) -> int:
-    payload = shrink_failing_inbox(seed=args.seed, invariant_id=args.invariant, chaos=_parse_chaos(args.chaos))
+    payload = shrink_failing_inbox(
+        seed=args.seed,
+        invariant_id=args.invariant,
+        chaos=_parse_chaos(args.chaos),
+        by=getattr(args, "by", "send") or "send",
+    )
     out = Path(args.out)
     _write_json(out, payload)
-    print(json.dumps({"out": str(out), "shrunk": payload.get("shrunk"), "minimized_sends": payload.get("minimized_sends"), "ready": False}, indent=2))
+    print(
+        json.dumps(
+            {
+                "out": str(out),
+                "by": payload.get("by"),
+                "shrunk": payload.get("shrunk"),
+                "minimized_sends": payload.get("minimized_sends"),
+                "minimized": payload.get("minimized"),
+                "ready": False,
+            },
+            indent=2,
+        )
+    )
     return 0 if payload.get("shrunk") else 2
 
 
@@ -175,10 +237,17 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         buggy_double_send=bool(args.buggy),
     )
     report["explain"] = explain_doctor(report, lang=args.lang)
+    report["accel"] = backend_info()
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if args.ci:
         return 0 if report.get("ok") else 2
     return 0 if report.get("ok") else 2
+
+
+def cmd_console(args: argparse.Namespace) -> int:
+    path = write_honesty_html(args.out)
+    print(json.dumps({"html": str(path), "ready": False}, indent=2))
+    return 0
 
 
 def cmd_bundle(args: argparse.Namespace) -> int:
@@ -294,6 +363,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--scenario", default="")
     run.add_argument("--explain", action="store_true")
     run.add_argument("--lang", default="en", choices=["en", "ru"])
+    run.add_argument("--net", default="local", help="local|hybrid|replay (default local)")
+    run.add_argument("--egress-allow", default="", help="comma hosts for hybrid")
+    run.add_argument("--egress-deny", default="", help="comma deny hosts")
+    run.add_argument("--egress-cassette", default="", help="egress cassette path (hybrid)")
     run.set_defaults(func=cmd_run)
 
     rep = sub.add_parser("replay", help="replay from run dir / bundle.json")
@@ -307,10 +380,11 @@ def build_parser() -> argparse.ArgumentParser:
     rep.add_argument("--ci", action="store_true")
     rep.set_defaults(func=cmd_replay)
 
-    sh = sub.add_parser("shrink", help="shrink a failing mutant to minimal sends")
+    sh = sub.add_parser("shrink", help="shrink a failing mutant (send or choice)")
     sh.add_argument("--seed", default="42")
     sh.add_argument("--invariant", default="no_double_send")
     sh.add_argument("--chaos", default="")
+    sh.add_argument("--by", default="send", choices=["send", "choice"])
     sh.add_argument("--out", default="runs/demo.min.json")
     sh.set_defaults(func=cmd_shrink)
 
@@ -351,6 +425,10 @@ def build_parser() -> argparse.ArgumentParser:
     hon.add_argument("--json", action="store_true")
     hon.add_argument("--lang", default="en", choices=["en", "ru"])
     hon.set_defaults(func=cmd_honesty)
+
+    con = sub.add_parser("console", help="write offline honesty.html")
+    con.add_argument("--out", default="docs/honesty.html")
+    con.set_defaults(func=cmd_console)
 
     ver = sub.add_parser("version", help="print version")
     ver.set_defaults(func=cmd_version)

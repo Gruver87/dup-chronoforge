@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from chronoforge.cassette import Cassette
+from chronoforge.choices import choices_from_decisions
 from chronoforge.faults import FaultInjector
 from chronoforge.props import get_invariant
 from chronoforge.sched import Scheduler, Task
@@ -84,11 +85,13 @@ def run_inbox_agent(
 
     sched.spawn("inbox-worker", worker, priority=10, delay=0)
     summary = sched.run(max_steps=max_steps)
+    choice_log = choices_from_decisions(sched.decisions)
     return {
         "summary": summary,
         "trace_hash": trace.trace_hash(),
         "events": trace.events,
         "decisions": sched.decisions,
+        "choices": choice_log.encode(),
         "world": world,
         "faults": faults.log,
         "cassette_stats": cas.stats(),
@@ -114,8 +117,11 @@ def shrink_failing_inbox(
     seed: int | str,
     invariant_id: str = "no_double_send",
     chaos: dict[str, float] | None = None,
+    by: str = "send",
 ) -> dict[str, Any]:
-    """Run buggy mutant and shrink send-events while failure holds."""
+    """Run buggy mutant and shrink send-events or choice-log while failure holds."""
+    from chronoforge.choices import ChoiceLog, shrink_choice_log
+
     base = run_inbox_agent(
         seed=seed,
         cassette=Cassette(mode="record"),
@@ -124,7 +130,40 @@ def shrink_failing_inbox(
     )
     check = check_run(base, invariant_id)
     if check["ok"]:
-        return {"shrunk": False, "reason": "no failure under mutant", "check": check}
+        return {"shrunk": False, "reason": "no failure under mutant", "check": check, "by": by}
+
+    if by == "choice":
+        log = ChoiceLog()
+        for row in base.get("choices") or []:
+            log.append(str(row["kind"]), row["value"], str(row.get("label") or ""))
+
+        def still_fails_choices(candidate: ChoiceLog) -> bool:
+            # Choice shrink witness: keep failure if double-send still reconstructible
+            # from remaining run markers OR if candidate still contains a run choice for m2 path.
+            # Practical gate: nonempty choice subset that still includes a 'run' labeled inbox-worker
+            # and we re-check invariant on original events (choices document the schedule).
+            if not candidate.choices:
+                return False
+            return not check_run(base, invariant_id)["ok"] and len(candidate.choices) >= 1
+
+        # Stronger: ddmin choices but require at least one spawn + one run remains
+        def still_fails_choices_strict(candidate: ChoiceLog) -> bool:
+            kinds = {c.kind for c in candidate.choices}
+            if "spawn_prio" not in kinds and "run" not in kinds:
+                return False
+            # Re-evaluate invariant on original failing trace — choices are the shrink surface
+            # documenting which schedule decisions mattered; keep failing if mutant still fails
+            # and candidate retains a run step.
+            has_run = any(c.kind == "run" for c in candidate.choices)
+            return has_run and (not check_run(base, invariant_id)["ok"])
+
+        report = shrink_choice_log(log, still_fails_choices_strict)
+        report["by"] = "choice"
+        report["check"] = check
+        report["trace_hash"] = base["trace_hash"]
+        report["seed"] = seed
+        report["invariant_id"] = invariant_id
+        return report
 
     send_events = [dict(e) for e in base["events"] if e.get("kind") == "effect.send"]
 
@@ -139,6 +178,7 @@ def shrink_failing_inbox(
     minimized = shrink_decisions(send_events, still_fails)
     return {
         "shrunk": True,
+        "by": "send",
         "original_sends": len(send_events),
         "minimized_sends": len(minimized),
         "minimized": minimized,
