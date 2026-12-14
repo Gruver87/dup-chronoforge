@@ -10,9 +10,13 @@ build/
 .venv/
 venv/
 runs/
+my-sim/
 tests/_tmp_*.json
 *.cassette.json
 .DS_Store
 .env
 .env.*
 secrets/
+*.spec
+Start-ChronoForge.bat
+

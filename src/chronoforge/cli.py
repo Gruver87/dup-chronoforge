@@ -29,11 +29,28 @@ from chronoforge.report_html import write_honesty_html
 from chronoforge.trace import TraceLog
 
 
+def _configure_stdio() -> None:
+    """Windows consoles / PyInstaller often default to cp125x — avoid UnicodeEncodeError on ≠."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except Exception:
+            pass
+
+
+def _safe_print(text: str) -> None:
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+        sys.stdout.buffer.write((text + "\n").encode(enc, errors="replace"))
+
+
 def _emit(args: argparse.Namespace, payload: dict[str, Any]) -> None:
     if getattr(args, "format", "json") == "ndjson":
         print_ndjson(payload)
     else:
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        _safe_print(json.dumps(payload, indent=2, ensure_ascii=False))
 
 
 def _parse_chaos(raw: str | None) -> dict[str, float]:
@@ -280,7 +297,7 @@ def cmd_console(args: argparse.Namespace) -> int:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    info = init_dir(args.dir)
+    info = init_dir(args.dir, force=bool(getattr(args, "force", False)))
     _emit(args, info | {"ready": False})
     return XC.NO_COUNTEREXAMPLE
 
@@ -393,7 +410,11 @@ def cmd_version(_: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="chronoforge",
-        description="DUP ChronoForge — deterministic agent-stack simulator (not PASS / not soak).",
+        description=(
+            "DUP ChronoForge — deterministic agent-stack simulator "
+            "(not PASS / not soak). Rust accel = experimental skeleton, not default. "
+            "Windows: install.bat | scripts/build_exe.ps1 + build_zip.ps1 — see docs/INSTALL.md."
+        ),
     )
     p.add_argument("--version", action="store_true", help="print version")
     sub = p.add_subparsers(dest="cmd")
@@ -489,6 +510,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ini = sub.add_parser("init", help="scaffold scenario + chronoforge.toml for newcomers")
     ini.add_argument("--dir", default="./chronoforge-starter")
+    ini.add_argument("--force", action="store_true", help="overwrite existing scaffold files")
     ini.add_argument("--format", default="json", choices=["json", "ndjson"])
     ini.set_defaults(func=cmd_init)
 
@@ -504,11 +526,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_stdio()
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
     args = parser.parse_args(argv)
     if getattr(args, "version", False) and not getattr(args, "cmd", None):
-        print(__version__)
+        _safe_print(__version__)
         return 0
     if not getattr(args, "cmd", None):
         parser.print_help()

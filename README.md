@@ -7,8 +7,20 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 | You are… | Start here |
 |----------|------------|
 | New | [`docs/BEGINNER.md`](docs/BEGINNER.md) · [RU](docs/BEGINNER.ru.md) |
+| Install (exe / zip / pip) | [`docs/INSTALL.md`](docs/INSTALL.md) |
+| Peers / not-peers | [`docs/PEERS.md`](docs/PEERS.md) |
 | Checking claims | `chronoforge honesty` · [`docs/PURPOSE.md`](docs/PURPOSE.md) |
 | Need terms | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
+
+### Install (pick one)
+
+| Path | Who |
+|------|-----|
+| **A** `install.bat` → `Start-ChronoForge.bat` | Windows + Python |
+| **B** `scripts\build_exe.ps1` + `build_zip.ps1` | Portable exe/zip (no Python on target) |
+| **C** `pip install -e .` | Dev / CI |
+
+Details + SmartScreen honesty: [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ```bash
 pip install -e .
@@ -25,8 +37,6 @@ chronoforge console --out docs/honesty.html
 ```
 
 Rust accel: experimental crate only (`crates/chronoforge_core`) — **not** on the default path.
-
-PowerShell: same commands from `D:\DUP_Projects\dup-chronoforge`.
 
 ## What it models (honesty)
 

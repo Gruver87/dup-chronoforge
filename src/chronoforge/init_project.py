@@ -39,15 +39,29 @@ ready=false. Matching trace_hash ≠ PASS.
 '''
 
 
-def init_dir(path: Path | str) -> dict[str, str]:
+def init_dir(path: Path | str, *, force: bool = False) -> dict[str, str]:
     root = Path(path)
     root.mkdir(parents=True, exist_ok=True)
-    (root / "scenario.json").write_text(SCENARIO, encoding="utf-8")
-    (root / "chronoforge.toml").write_text(TOML, encoding="utf-8")
-    (root / "README.md").write_text(README, encoding="utf-8")
+    targets = {
+        "scenario.json": SCENARIO,
+        "chronoforge.toml": TOML,
+        "README.md": README,
+    }
+    written: list[str] = []
+    skipped: list[str] = []
+    for name, body in targets.items():
+        dest = root / name
+        if dest.exists() and not force:
+            skipped.append(name)
+            continue
+        dest.write_text(body, encoding="utf-8")
+        written.append(name)
     (root / "runs").mkdir(exist_ok=True)
     return {
         "dir": str(root.resolve()),
+        "written": ",".join(written) or "(none)",
+        "skipped": ",".join(skipped) or "(none)",
         "files": "scenario.json, chronoforge.toml, README.md, runs/",
+        "force": str(force).lower(),
         "ready": "false",
     }

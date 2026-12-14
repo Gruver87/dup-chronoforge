@@ -9,6 +9,9 @@ It does **not** mean your agent is secure, production-ready, or audited.
 
 ## Install
 
+Easiest on Windows: double-click `install.bat` (creates `Start-ChronoForge.bat`).  
+Full A/B/C (pip / portable zip+exe): [`INSTALL.md`](INSTALL.md).
+
 ```bash
 cd dup-chronoforge
 pip install -e .
@@ -21,6 +24,7 @@ PowerShell:
 cd D:\DUP_Projects\dup-chronoforge
 pip install -e .
 chronoforge version
+# or: .\scripts\install_windows.ps1
 ```
 
 ## Five commands

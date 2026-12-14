@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.4 — 2026-12-14
+
+Wave4 **Windows pack + peer map** (DeepSeek + Qwen Max + principal):
+
+- Roomba-style install: `install.bat`, `scripts/install_windows.ps1`, `build_exe.ps1`, `smoke_exe.ps1`, `build_zip.ps1`
+- PyInstaller entry (`scripts/entrypoint.py` + `launcher.py`); optional `pip install -e ".[pack]"`
+- Docs: `INSTALL.md`, `PEERS.md`; README A/B/C; BEGINNER install pointer
+- `chronoforge init --force` (skip existing unless forced)
+- Shrink `--verify` negative coverage in tests
+- SmartScreen / unsigned PE honesty in INSTALL
+- CLI stdout UTF-8 / replace for Windows cp125x + PyInstaller (≠ in JSON)
+
+Not PASS. Not soak. `ready=false`.
+
 ## 0.1.3 — 2026-12-14
 
 Wave3 **Verdict Integrity** (DeepSeek + Qwen Max + principal):

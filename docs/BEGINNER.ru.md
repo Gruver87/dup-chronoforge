@@ -9,10 +9,14 @@ ChronoForge — **локальный симулятор багов агентн�
 
 ## Установка
 
+Самый простой путь на Windows: двойной клик по `install.bat` → появится `Start-ChronoForge.bat`.  
+Пути A/B/C (pip / zip+exe): [`INSTALL.md`](INSTALL.md).
+
 ```powershell
 cd D:\DUP_Projects\dup-chronoforge
 pip install -e .
 chronoforge version
+# или: .\scripts\install_windows.ps1
 ```
 
 ## Пять команд
