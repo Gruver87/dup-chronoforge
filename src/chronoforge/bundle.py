@@ -12,6 +12,8 @@ from chronoforge.fingerprint import build_fingerprint, compare_fingerprints
 
 
 BUNDLE_SCHEMA = "dup.chronoforge.bundle/1"
+BUNDLE_SCHEMA_VERSION = 1
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1})
 
 
 def write_bundle(
@@ -31,6 +33,7 @@ def write_bundle(
     # atomic-ish: write temp then replace for bundle.json
     payload = {
         "schema": BUNDLE_SCHEMA,
+        "schema_version": BUNDLE_SCHEMA_VERSION,
         "chronoforge_version": __version__,
         "seed": seed,
         "scenario": scenario,
@@ -59,6 +62,13 @@ def read_bundle(path: Path | str) -> dict[str, Any]:
     data = json.loads(p.read_text(encoding="utf-8"))
     if data.get("schema") != BUNDLE_SCHEMA:
         raise ValueError(f"unsupported bundle schema: {data.get('schema')}")
+    ver = data.get("schema_version", 1)
+    try:
+        ver_i = int(ver)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"unsupported bundle schema_version: {ver}") from exc
+    if ver_i not in SUPPORTED_SCHEMA_VERSIONS:
+        raise ValueError(f"unsupported bundle schema_version: {ver_i}")
     return data
 
 
@@ -66,11 +76,20 @@ def verify_bundle(bundle: dict[str, Any], *, actual_fp: dict[str, Any] | None = 
     issues = []
     if bundle.get("schema") != BUNDLE_SCHEMA:
         issues.append("schema mismatch")
+    ver = bundle.get("schema_version", 1)
+    try:
+        ver_i = int(ver)
+    except (TypeError, ValueError):
+        issues.append(f"schema_version invalid: {ver}")
+        ver_i = -1
+    if ver_i not in SUPPORTED_SCHEMA_VERSIONS:
+        issues.append(f"schema_version unsupported: {ver}")
     if actual_fp is not None:
         issues.extend(compare_fingerprints(bundle.get("fingerprint") or {}, actual_fp))
     return {
         "ok": len(issues) == 0,
         "issues": issues,
+        "schema_version": ver,
         "ready": False,
         "honesty": "verify ok = schema/fingerprint match — not PASS.",
     }

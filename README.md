@@ -38,6 +38,7 @@ chronoforge doctor --seed 42 --ci
 chronoforge run --seed 7 --buggy --out runs/fail --explain --format json
 chronoforge shrink --seed 7 --by send --verify --out runs/fail.min.json
 chronoforge verify-bundle runs/fail/bundle.json
+chronoforge repro runs/fail
 chronoforge console --out docs/honesty.html
 # hybrid egress (opt-in): --net hybrid --egress-allow=api.example.com --egress-cassette=c.json
 ```

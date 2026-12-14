@@ -138,17 +138,25 @@ def _safe_path(raw: str | None, *, field: str) -> Path | None:
     return Path(raw)
 
 
-def _ok(payload: dict[str, Any]) -> dict[str, Any]:
+def _ok(payload: dict[str, Any], *, exit_code: int | None = None) -> dict[str, Any]:
+    from chronoforge.contracts import exit_name
+    from chronoforge.exit_codes import NO_COUNTEREXAMPLE
+
     body = dict(payload)
     body["ready"] = False
+    code = int(exit_code if exit_code is not None else body.get("exit_code", NO_COUNTEREXAMPLE))
+    body["exit_code"] = code
+    body["exit_name"] = exit_name(code)
     body.setdefault("schema", "dup.chronoforge.mcp_result/1")
     body.setdefault("honesty", "MCP observation only — not PASS / not soak.")
     text = json.dumps(body, indent=2, ensure_ascii=False)
     return {"content": [{"type": "text", "text": text}], "isError": False}
 
 
-def _err(message: str) -> dict[str, Any]:
-    return _ok({"ok": False, "error": message, "ready": False}) | {"isError": True}
+def _err(message: str, *, exit_code: int = 2) -> dict[str, Any]:
+    return _ok({"ok": False, "error": message, "ready": False}, exit_code=exit_code) | {
+        "isError": True
+    }
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -167,8 +175,11 @@ def _save_trace(result: dict[str, Any], out_dir: Path) -> None:
 
 def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "chronoforge_honesty":
+        from chronoforge.contracts import honesty_payload
+
         lang = str(args.get("lang") or "en")
         rep = honesty_report()
+        contracts = honesty_payload()
         return _ok(
             {
                 "ok": True,
@@ -178,6 +189,8 @@ def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "tools": [t["name"] for t in _TOOLS],
                 "lang": lang,
                 "honesty": rep,
+                "gaps": contracts["gaps"],
+                "exit_codes": contracts["exit_codes"],
                 "accel": backend_info(),
             }
         )
@@ -272,19 +285,26 @@ def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
             exit_code = COUNTEREXAMPLE
         else:
             exit_code = NO_COUNTEREXAMPLE
+        if payload.get("vacuous"):
+            from chronoforge.exit_codes import VACUOUS
+
+            exit_code = VACUOUS
         return _ok(
             {
-                "ok": bool(payload.get("shrunk")),
+                "ok": bool(payload.get("shrunk")) and not payload.get("vacuous"),
                 "tool": name,
                 "exit_code": exit_code,
                 "seed": seed,
                 "by": by,
                 "shrunk": payload.get("shrunk"),
                 "verified": payload.get("verified") if verify else False,
+                "vacuous": payload.get("vacuous"),
+                "vacuity": payload.get("vacuity"),
                 "verify": payload.get("verify"),
                 "diff": payload.get("diff"),
                 "out": str(out),
-            }
+            },
+            exit_code=exit_code,
         )
 
     if name == "chronoforge_verify_bundle":

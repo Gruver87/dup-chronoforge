@@ -251,12 +251,16 @@ def cmd_shrink(args: argparse.Namespace) -> int:
         "by": payload.get("by"),
         "shrunk": payload.get("shrunk"),
         "verified": payload.get("verified"),
+        "vacuous": payload.get("vacuous"),
+        "vacuity": payload.get("vacuity"),
         "diff": payload.get("diff"),
         "minimized_sends": payload.get("minimized_sends"),
         "minimized": payload.get("minimized"),
         "ready": False,
     }
     _emit(args, summary)
+    if getattr(args, "verify", False) and payload.get("vacuous"):
+        return XC.VACUOUS
     if getattr(args, "verify", False) and payload.get("shrunk") and not payload.get("verified"):
         return XC.SHRINK_NOT_REPRODUCIBLE
     if payload.get("shrunk") and payload.get("verified"):
@@ -297,21 +301,67 @@ def cmd_console(args: argparse.Namespace) -> int:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    info = init_dir(args.dir, force=bool(getattr(args, "force", False)))
+    info = init_dir(
+        args.dir,
+        force=bool(getattr(args, "force", False)),
+        backup=not bool(getattr(args, "no_backup", False)),
+    )
     _emit(args, info | {"ready": False})
     return XC.NO_COUNTEREXAMPLE
 
 
 def cmd_verify_bundle(args: argparse.Namespace) -> int:
-    bundle = read_bundle(args.path)
+    try:
+        bundle = read_bundle(args.path)
+    except ValueError as exc:
+        msg = str(exc)
+        _emit(args, {"ok": False, "error": msg, "ready": False})
+        if "schema" in msg:
+            return XC.BUNDLE_SCHEMA_UNSUPPORTED
+        return XC.BUNDLE_TAMPERED
     actual = build_fingerprint()
     ver = verify_bundle(bundle, actual_fp=actual)
     drift = classify_fingerprint(bundle.get("fingerprint") or {}, actual)
     payload = {"verify": ver, "drift": drift, "ready": False}
     _emit(args, payload)
+    if any("schema_version" in i for i in (ver.get("issues") or [])):
+        return XC.BUNDLE_SCHEMA_UNSUPPORTED
     if not ver.get("ok") or (drift.get("code") and getattr(args, "strict", False)):
         return XC.BUNDLE_TAMPERED
     return XC.NO_COUNTEREXAMPLE
+
+
+def cmd_repro(args: argparse.Namespace) -> int:
+    """One-command replay from a bundle / run dir (ProofPack-class UX)."""
+    run_path = Path(args.path)
+    bundle = read_bundle(run_path)
+    seed = bundle.get("seed", 42)
+    buggy = bool(bundle.get("buggy_double_send"))
+    chaos = dict(bundle.get("chaos") or {})
+    result = run_inbox_agent(seed=seed, cassette=Cassette(mode="record"), chaos=chaos, buggy_double_send=buggy)
+    check = check_run(result, args.invariant)
+    same = result.get("trace_hash") == bundle.get("trace_hash")
+    payload = {
+        "same_trace_hash": same,
+        "expected": bundle.get("trace_hash"),
+        "got": result.get("trace_hash"),
+        "seed": seed,
+        "check": check,
+        "ready": False,
+        "honesty": "repro matches bytes under this envelope — not PASS.",
+    }
+    _emit(args, payload)
+    if not same:
+        return XC.REPLAY_DRIFT
+    return XC.NO_COUNTEREXAMPLE if check.get("ok") else XC.COUNTEREXAMPLE
+
+
+def cmd_cassette_validate(args: argparse.Namespace) -> int:
+    from chronoforge.cassette import validate_cassette_file
+
+    report = validate_cassette_file(args.path)
+    _emit(args, report)
+    return XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.CASSETTE_INVALID
 
 
 def cmd_bundle(args: argparse.Namespace) -> int:
@@ -356,9 +406,11 @@ def cmd_explain(args: argparse.Namespace) -> int:
 
 
 def cmd_explore(args: argparse.Namespace) -> int:
+    budget = getattr(args, "budget_steps", None)
     report = explore_seeds(
         base_seed=args.seed,
         count=args.count,
+        budget_steps=int(budget) if budget is not None else None,
         until_fail=not args.all,
         chaos=_parse_chaos(args.chaos),
         buggy_double_send=bool(args.buggy),
@@ -488,8 +540,9 @@ def build_parser() -> argparse.ArgumentParser:
     ex.set_defaults(func=cmd_explain)
 
     exp = sub.add_parser("explore", help="search seed space until first failure")
-    exp.add_argument("--seed", default="1", help="base seed")
-    exp.add_argument("--count", type=int, default=50)
+    exp.add_argument("--seed", default="1", help="base seed (recorded in report)")
+    exp.add_argument("--count", type=int, default=50, help="alias of --budget-steps")
+    exp.add_argument("--budget-steps", type=int, default=None, help="max derived seeds to try")
     exp.add_argument("--all", action="store_true", help="do not stop at first failure")
     exp.add_argument("--chaos", default="")
     exp.add_argument("--buggy", action="store_true")
@@ -511,6 +564,7 @@ def build_parser() -> argparse.ArgumentParser:
     ini = sub.add_parser("init", help="scaffold scenario + chronoforge.toml for newcomers")
     ini.add_argument("--dir", default="./chronoforge-starter")
     ini.add_argument("--force", action="store_true", help="overwrite existing scaffold files")
+    ini.add_argument("--no-backup", action="store_true", help="with --force, do not write .bak copies")
     ini.add_argument("--format", default="json", choices=["json", "ndjson"])
     ini.set_defaults(func=cmd_init)
 
@@ -519,6 +573,17 @@ def build_parser() -> argparse.ArgumentParser:
     vb.add_argument("--strict", action="store_true")
     vb.add_argument("--format", default="json", choices=["json", "ndjson"])
     vb.set_defaults(func=cmd_verify_bundle)
+
+    repro = sub.add_parser("repro", help="one-command replay from bundle.json / run dir")
+    repro.add_argument("path", help="bundle.json or run directory")
+    repro.add_argument("--invariant", default="no_double_send")
+    repro.add_argument("--format", default="json", choices=["json", "ndjson"])
+    repro.set_defaults(func=cmd_repro)
+
+    cv = sub.add_parser("cassette-validate", help="structural cassette check (not PASS)")
+    cv.add_argument("path")
+    cv.add_argument("--format", default="json", choices=["json", "ndjson"])
+    cv.set_defaults(func=cmd_cassette_validate)
 
     mcp = sub.add_parser("mcp", help="MCP stdio server (Cursor / Glama)")
     mcp.add_argument(

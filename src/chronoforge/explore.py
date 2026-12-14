@@ -12,18 +12,22 @@ def explore_seeds(
     *,
     base_seed: int | str = 1,
     count: int = 50,
+    budget_steps: int | None = None,
     until_fail: bool = True,
     chaos: dict[str, float] | None = None,
     buggy_double_send: bool = False,
     invariant_id: str = "no_double_send",
     runner: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Derive ``count`` seeds from ``base_seed`` and run until fail or exhausted."""
+    """Derive seeds from ``base_seed`` within a step budget and run until fail or exhausted."""
+    steps = int(budget_steps if budget_steps is not None else count)
+    if steps < 1:
+        raise ValueError("budget_steps/count must be >= 1")
     tree = SeedTree(base_seed)
     tried: list[dict[str, Any]] = []
     failing: dict[str, Any] | None = None
 
-    for i in range(int(count)):
+    for i in range(steps):
         seed = tree.derive("explore", i)
         if runner is None:
             result = run_inbox_agent(
@@ -54,6 +58,8 @@ def explore_seeds(
                 break
 
     return {
+        "base_seed": base_seed,
+        "budget_steps": steps,
         "tried": len(tried),
         "trials": tried,
         "failing": failing,

@@ -33,8 +33,9 @@ class Cassette:
 
     def load(self, path: Path | str) -> None:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or "entries" not in data:
-            raise ValueError("invalid cassette format")
+        issues = validate_cassette_data(data)
+        if issues:
+            raise ValueError("invalid cassette: " + "; ".join(issues))
         self._entries = dict(data["entries"])
         self.path = Path(path)
 
@@ -85,3 +86,41 @@ class Cassette:
             if k in self._entries:
                 out._entries[k] = self._entries[k]
         return out
+
+
+def validate_cassette_data(data: Any) -> list[str]:
+    """Structural validation — fail-closed. Not a coverage claim."""
+    issues: list[str] = []
+    if not isinstance(data, dict):
+        return ["root must be object"]
+    if "entries" not in data:
+        return ["missing entries"]
+    entries = data["entries"]
+    if not isinstance(entries, dict):
+        return ["entries must be object"]
+    for key, row in entries.items():
+        if not isinstance(key, str) or len(key) < 8:
+            issues.append(f"bad entry key: {key!r}")
+            continue
+        if not isinstance(row, dict):
+            issues.append(f"entry {key[:12]} not object")
+            continue
+        if "kind" not in row or "request" not in row or "response" not in row:
+            issues.append(f"entry {key[:12]} missing kind/request/response")
+        if "request" in row and not isinstance(row["request"], dict):
+            issues.append(f"entry {key[:12]} request must be object")
+    return issues
+
+
+def validate_cassette_file(path: Path | str) -> dict[str, Any]:
+    p = Path(path)
+    data = json.loads(p.read_text(encoding="utf-8"))
+    issues = validate_cassette_data(data)
+    return {
+        "ok": len(issues) == 0,
+        "path": str(p),
+        "issues": issues,
+        "entries": len(data.get("entries") or {}) if isinstance(data, dict) else 0,
+        "ready": False,
+        "honesty": "validate ok = structure only — not PASS.",
+    }

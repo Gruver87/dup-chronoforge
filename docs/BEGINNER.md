@@ -7,6 +7,12 @@ Same seed → same timeline. When something breaks, you get a **bundle** you can
 
 It does **not** mean your agent is secure, production-ready, or audited.
 
+### If you see `ready=false`
+
+That is **normal and intentional**. ChronoForge never claims PASS / soak / audited.  
+`ready=false` means “observation only” — the tools still work (`run`, `doctor`, `shrink --verify`, `repro`).  
+List of known limits: `chronoforge honesty --json` → `gaps`, or [`PEERS.md`](PEERS.md).
+
 ## Install
 
 | OS | One command |

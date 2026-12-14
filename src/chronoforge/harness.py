@@ -241,16 +241,21 @@ def _verify_shrink(
     check2 = check_run(again, invariant_id)
     same_fail = not check2.get("ok")
     same_hash = again.get("trace_hash") == base_hash
+    vac = check2.get("vacuity") or {}
+    vacuous = bool(vac.get("any_vacuous"))
     return {
-        "verified": same_fail and same_hash,
+        "verified": same_fail and same_hash and not vacuous,
+        "vacuity": vac,
+        "vacuous": vacuous,
         "verify": {
             "failure_still_present": same_fail,
             "trace_hash_match": same_hash,
+            "vacuous": vacuous,
             "re_hash": again.get("trace_hash"),
             "base_hash": base_hash,
             "check": check2,
         },
-        "honesty": "verified=true means re-exec matched failure signature — not PASS.",
+        "honesty": "verified=true means re-exec matched failure signature and was non-vacuous — not PASS.",
     }
 
 

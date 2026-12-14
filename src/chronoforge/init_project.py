@@ -39,7 +39,7 @@ ready=false. Matching trace_hash ≠ PASS.
 '''
 
 
-def init_dir(path: Path | str, *, force: bool = False) -> dict[str, str]:
+def init_dir(path: Path | str, *, force: bool = False, backup: bool = True) -> dict[str, str]:
     root = Path(path)
     root.mkdir(parents=True, exist_ok=True)
     targets = {
@@ -49,11 +49,16 @@ def init_dir(path: Path | str, *, force: bool = False) -> dict[str, str]:
     }
     written: list[str] = []
     skipped: list[str] = []
+    backed_up: list[str] = []
     for name, body in targets.items():
         dest = root / name
         if dest.exists() and not force:
             skipped.append(name)
             continue
+        if dest.exists() and force and backup:
+            bak = dest.with_suffix(dest.suffix + ".bak")
+            bak.write_text(dest.read_text(encoding="utf-8"), encoding="utf-8")
+            backed_up.append(bak.name)
         dest.write_text(body, encoding="utf-8")
         written.append(name)
     (root / "runs").mkdir(exist_ok=True)
@@ -61,6 +66,7 @@ def init_dir(path: Path | str, *, force: bool = False) -> dict[str, str]:
         "dir": str(root.resolve()),
         "written": ",".join(written) or "(none)",
         "skipped": ",".join(skipped) or "(none)",
+        "backed_up": ",".join(backed_up) or "(none)",
         "files": "scenario.json, chronoforge.toml, README.md, runs/",
         "force": str(force).lower(),
         "ready": "false",

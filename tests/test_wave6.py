@@ -26,8 +26,9 @@ class TestXplatPackaging(unittest.TestCase):
         ):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
-    def test_version_016(self) -> None:
-        self.assertEqual(__version__, "0.1.6")
+    def test_version_semver(self) -> None:
+        parts = __version__.split(".")
+        self.assertGreaterEqual(tuple(int(p) for p in parts), (0, 1, 6))
 
     def test_install_sh_shebang_lf(self) -> None:
         raw = (ROOT / "install.sh").read_bytes()

@@ -29,6 +29,11 @@ fail-closed when bytes or fingerprints diverge. `ready` stays **false**.
 4. **Honesty includes vacuity** — green with a false antecedent is empty coverage.  
 5. **Faults are injections** — crash without restart/durability is **not modeled** (see honesty matrix).
 
+## What we consciously do not claim
+
+See the gaps table in [`PEERS.md`](PEERS.md) and machine field `gaps` from `chronoforge honesty --json`.  
+Examples: no hypervisor fidelity, no disk durability model, no *nix portable tar yet, no PASS/soak badge.
+
 ## Anti-goals
 
 No PASS theatre. No soak claims. No silent cassette miss. No hypervisor cosplay.

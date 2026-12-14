@@ -60,11 +60,15 @@ MATRIX: list[dict[str, str]] = [
 
 
 def honesty_report() -> dict[str, Any]:
+    from chronoforge.contracts import GAPS, honesty_payload
+
     return {
         "schema": "dup.chronoforge.honesty/1",
         "ready": False,
         "ready_reason": "ChronoForge never emits ready=true.",
         "matrix": MATRIX,
+        "gaps": GAPS,
+        "contracts": honesty_payload(),
         "platforms": {
             "supported_install": [
                 "pip / uvx (Linux, macOS, Windows)",
@@ -76,7 +80,10 @@ def honesty_report() -> dict[str, Any]:
                 "musl/Alpine wheels",
                 "signed Authenticode / notarized mac binaries",
             ],
-            "ci_matrix_claim": "GitHub Actions ubuntu + windows + macos — observation only, not soak",
+            "ci_matrix_claim": (
+                "GitHub Actions ubuntu + windows gate CI — observation only, not soak. "
+                "macOS runners often queue; not a release gate."
+            ),
         },
         "tagline": "Matching trace_hash = observed determinism of a run — not PASS.",
     }

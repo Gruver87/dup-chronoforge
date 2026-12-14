@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.7 — 2026-12-15
+
+Wave7 **honesty gates + repro** (DeepSeek + Qwen Max + principal):
+
+- `contracts.GAPS` + MCP/CLI honesty exposes gaps + exit_codes; MCP `exit_code`/`exit_name`
+- Bundle `schema_version` + fail-closed unsupported schema (exit 72)
+- Shrink `--verify` rejects vacuous re-exec (exit 20); cassette structural validate (exit 73)
+- `chronoforge repro` one-command from bundle; explore `--budget-steps`
+- `init --force` writes `.bak` (unless `--no-backup`)
+- Docs: DETERMINISM “not deterministic”, BEGINNER ready=false, PURPOSE↔PEERS
+- CI: ubuntu+windows gate + timeouts; macOS not a release gate (runner queue honesty)
+
+Not PASS. Not soak. `ready=false`.
+
 ## 0.1.6 — 2026-12-14
 
 Wave6 **cross-platform install** (DeepSeek + Qwen Max + principal):

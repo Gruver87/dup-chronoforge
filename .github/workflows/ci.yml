@@ -5,12 +5,15 @@ on:
     branches: [main, master]
   pull_request:
 
+# macOS GitHub runners often stay queued for hours and block the whole workflow
+# conclusion. Gate is ubuntu + windows only (honesty / contracts gap macos_ci_queue).
 jobs:
   test:
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.12"]
         include:
           - os: ubuntu-latest
@@ -40,6 +43,7 @@ jobs:
           chronoforge run --seed 42 --out runs/ci-demo --explain --net local
           test -f runs/ci-demo/bundle.json
           chronoforge verify-bundle runs/ci-demo/bundle.json
+          chronoforge repro runs/ci-demo
           chronoforge replay runs/ci-demo --ci
           set +e
           chronoforge shrink --seed 7 --by send --verify --out runs/ci.min.json
@@ -50,7 +54,7 @@ jobs:
           # 10 = COUNTEREXAMPLE_VERIFIED (expected for buggy mutant + --verify)
           test "$shrink_send" -eq 10
           test "$shrink_choice" -eq 10
-          chronoforge explore --seed 1 --count 10 --buggy --out runs/ci-hit
+          chronoforge explore --seed 1 --budget-steps 10 --buggy --out runs/ci-hit
           set +e
           chronoforge lint examples/dirty_agent.py
           code=$?
