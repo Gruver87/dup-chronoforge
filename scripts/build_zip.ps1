@@ -27,6 +27,12 @@ Copy-Item (Join-Path $Root "README.md") (Join-Path $stage "README.md")
 if (Test-Path (Join-Path $Root "docs\INSTALL.md")) {
     Copy-Item (Join-Path $Root "docs\INSTALL.md") (Join-Path $stage "INSTALL.md")
 }
+if (Test-Path (Join-Path $Root "docs\MCP.md")) {
+    Copy-Item (Join-Path $Root "docs\MCP.md") (Join-Path $stage "MCP.md")
+}
+if (Test-Path (Join-Path $Root "examples\cursor-mcp.json")) {
+    Copy-Item (Join-Path $Root "examples\cursor-mcp.json") (Join-Path $stage "cursor-mcp.json")
+}
 if (Test-Path (Join-Path $Root "docs\BEGINNER.ru.md")) {
     Copy-Item (Join-Path $Root "docs\BEGINNER.ru.md") (Join-Path $stage "BEGINNER.ru.md")
 }

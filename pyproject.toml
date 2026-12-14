@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dup-chronoforge"
-version = "0.1.4"
-description = "Deterministic simulator for agent stacks — virtual time, seeded scheduler, LLM cassettes, schedule shrinking. Not PASS. Not soak."
+version = "0.1.5"
+description = "Deterministic simulator for agent stacks — virtual time, seeded scheduler, LLM cassettes, schedule shrinking, MCP. Not PASS. Not soak."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "DUP Labs", email = "noreply@dup.labs" }]
-keywords = ["agents", "determinism", "simulator", "replay", "shrinking", "dup-labs"]
+keywords = ["agents", "determinism", "simulator", "replay", "shrinking", "mcp", "dup-labs"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
@@ -26,6 +26,7 @@ pack = ["pyinstaller>=6.0"]
 [project.scripts]
 chronoforge = "chronoforge.cli:main"
 dup-chronoforge = "chronoforge.cli:main"
+dup-chronoforge-mcp = "chronoforge.mcp_server:run_stdio"
 
 [project.urls]
 Homepage = "https://github.com/Gruver87/dup-chronoforge"

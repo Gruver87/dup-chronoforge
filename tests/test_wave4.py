@@ -29,8 +29,10 @@ class TestPackSurface(unittest.TestCase):
         ):
             self.assertTrue((ROOT / rel).is_file(), f"missing {rel}")
 
-    def test_version_014(self) -> None:
-        self.assertEqual(__version__, "0.1.4")
+    def test_version_semver(self) -> None:
+        parts = __version__.split(".")
+        self.assertEqual(len(parts), 3)
+        self.assertTrue(all(p.isdigit() for p in parts))
 
 
 class TestInitForce(unittest.TestCase):

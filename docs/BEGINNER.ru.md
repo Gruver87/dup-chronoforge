@@ -22,6 +22,7 @@ chronoforge version
 ## Пять команд
 
 ```powershell
+# 0) MCP (для Cursor): chronoforge mcp --selftest
 # 1) честная матрица — что моделируем / чего нет
 chronoforge honesty --lang ru
 

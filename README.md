@@ -1,6 +1,9 @@
 # DUP ChronoForge
 
-**Deterministic simulator for agent stacks** — virtual time, seeded scheduler, LLM/tool cassettes, schedule shrinking, doctor, bundles, explore.
+[![DUP ChronoForge MCP – card on Glama](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge)
+[![DUP ChronoForge MCP – quality score on Glama](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge/badges/score.svg)](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge)
+
+**Deterministic simulator for agent stacks** — virtual time, seeded scheduler, LLM/tool cassettes, schedule shrinking, doctor, bundles, explore, MCP.
 
 Matching `trace_hash` means **these bytes of a run were reproduced** — never PASS, never soak, never “agent is secure,” never an external-audit badge. Machine field `ready` is always `false`.
 
@@ -8,7 +11,8 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 |----------|------------|
 | New | [`docs/BEGINNER.md`](docs/BEGINNER.md) · [RU](docs/BEGINNER.ru.md) |
 | Install (exe / zip / pip) | [`docs/INSTALL.md`](docs/INSTALL.md) |
-| Peers / not-peers | [`docs/PEERS.md`](docs/PEERS.md) |
+| MCP (Cursor / Glama) | [`docs/MCP.md`](docs/MCP.md) · [`docs/GLAMA.md`](docs/GLAMA.md) |
+| Peers / gaps | [`docs/PEERS.md`](docs/PEERS.md) |
 | Checking claims | `chronoforge honesty` · [`docs/PURPOSE.md`](docs/PURPOSE.md) |
 | Need terms | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
 
@@ -37,6 +41,22 @@ chronoforge console --out docs/honesty.html
 ```
 
 Rust accel: experimental crate only (`crates/chronoforge_core`) — **not** on the default path.
+
+## MCP
+
+```json
+{
+  "mcpServers": {
+    "chronoforge": {
+      "command": "chronoforge",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Tools: `chronoforge_run`, `chronoforge_shrink_verify`, `chronoforge_verify_bundle`, `chronoforge_doctor`, `chronoforge_honesty`.  
+Self-test: `chronoforge mcp --selftest`. Details: [`docs/MCP.md`](docs/MCP.md). Glama listing notes: [`docs/GLAMA.md`](docs/GLAMA.md). Badges ≠ PASS.
 
 ## What it models (honesty)
 
@@ -71,6 +91,7 @@ Full matrix: `chronoforge honesty --json`
 | `shrink` | Minimize failing send/choice witness |
 | `props` | Safety + liveness invariants |
 | `boundary` | Lint against raw `time`/`random`/`uuid4`/sockets |
+| `mcp_server` | Cursor/Glama stdio tools (run / shrink_verify / verify_bundle) |
 
 ## Peers (discipline, not clones)
 

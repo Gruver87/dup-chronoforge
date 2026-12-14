@@ -520,9 +520,25 @@ def build_parser() -> argparse.ArgumentParser:
     vb.add_argument("--format", default="json", choices=["json", "ndjson"])
     vb.set_defaults(func=cmd_verify_bundle)
 
+    mcp = sub.add_parser("mcp", help="MCP stdio server (Cursor / Glama)")
+    mcp.add_argument(
+        "--selftest",
+        action="store_true",
+        help="initialize→tools/list→tools/call smoke (no Cursor)",
+    )
+    mcp.set_defaults(func=cmd_mcp)
+
     ver = sub.add_parser("version", help="print version")
     ver.set_defaults(func=cmd_version)
     return p
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    from chronoforge.mcp_server import run_stdio, selftest
+
+    if getattr(args, "selftest", False):
+        return int(selftest())
+    return int(run_stdio())
 
 
 def main(argv: list[str] | None = None) -> int:

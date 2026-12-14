@@ -1,0 +1,479 @@
+"""Minimal MCP stdio server — run / shrink_verify / verify_bundle / doctor / honesty.
+
+JSON-RPC 2.0 over NDJSON stdin/stdout. ready=false always. Never PASS.
+Default net=local (no live egress). Reject path traversal.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from chronoforge import __version__
+from chronoforge.accel import backend_info
+from chronoforge.bundle import read_bundle, verify_bundle, write_bundle
+from chronoforge.cassette import Cassette
+from chronoforge.doctor import doctor_inbox
+from chronoforge.drift import classify_fingerprint
+from chronoforge.exit_codes import COUNTEREXAMPLE, NO_COUNTEREXAMPLE, SHRINK_NOT_REPRODUCIBLE
+from chronoforge.fingerprint import build_fingerprint
+from chronoforge.guard import doctor_determinism
+from chronoforge.harness import check_run, run_inbox_agent, run_scenario_file, shrink_failing_inbox
+from chronoforge.honesty import honesty_report
+from chronoforge.trace import TraceLog
+
+PROTOCOL = "2024-11-05"
+SERVER_NAME = "dup-chronoforge"
+
+_TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "chronoforge_run",
+        "description": (
+            "Run ChronoForge inbox agent (or scenario JSON). Writes bundle under out. "
+            "Default net=local (no live egress). ready=false always. Not PASS."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "seed": {"type": "string", "default": "42"},
+                "out": {"type": "string", "default": "runs/mcp-demo"},
+                "buggy": {"type": "boolean", "default": False},
+                "invariant": {"type": "string", "default": "no_double_send"},
+                "steps": {"type": "integer", "minimum": 1, "maximum": 200000, "default": 500},
+                "scenario": {
+                    "type": "string",
+                    "description": "Optional scenario.json path (relative; no ..)",
+                },
+                "net": {
+                    "type": "string",
+                    "enum": ["local", "replay"],
+                    "default": "local",
+                    "description": "hybrid/live egress not available via MCP in 0.1.5",
+                },
+            },
+        },
+    },
+    {
+        "name": "chronoforge_shrink_verify",
+        "description": (
+            "Shrink failing double-send mutant and re-exec verify. "
+            "verified=true means failure signature matched — not PASS."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "seed": {"type": "string", "default": "7"},
+                "by": {"type": "string", "enum": ["send", "choice"], "default": "send"},
+                "invariant": {"type": "string", "default": "no_double_send"},
+                "verify": {"type": "boolean", "default": True},
+                "out": {"type": "string", "default": "runs/mcp-shrink.min.json"},
+            },
+        },
+    },
+    {
+        "name": "chronoforge_verify_bundle",
+        "description": (
+            "Verify bundle.json fingerprint / schema. ok≠PASS. ready=false."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["path"],
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Path to bundle.json or run dir containing it",
+                },
+                "strict": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    {
+        "name": "chronoforge_doctor",
+        "description": (
+            "Dual-run determinism doctor (+ optional env envelope). "
+            "ok=true means hashes matched — never PASS / soak."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "seed": {"type": "string", "default": "42"},
+                "buggy": {"type": "boolean", "default": False},
+                "determinism": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "If true, return env/envelope snapshot only",
+                },
+            },
+        },
+    },
+    {
+        "name": "chronoforge_honesty",
+        "description": (
+            "Honesty / capabilities matrix: what ChronoForge models vs does not claim. "
+            "ready=false. Not PASS."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "lang": {"type": "string", "enum": ["en", "ru"], "default": "en"},
+            },
+        },
+    },
+]
+
+
+def _safe_path(raw: str | None, *, field: str) -> Path | None:
+    if raw is None or raw == "":
+        return None
+    if ".." in Path(raw).parts or raw.startswith("~"):
+        raise ValueError(f"{field}: path traversal / home expansion rejected (fail-closed)")
+    return Path(raw)
+
+
+def _ok(payload: dict[str, Any]) -> dict[str, Any]:
+    body = dict(payload)
+    body["ready"] = False
+    body.setdefault("schema", "dup.chronoforge.mcp_result/1")
+    body.setdefault("honesty", "MCP observation only — not PASS / not soak.")
+    text = json.dumps(body, indent=2, ensure_ascii=False)
+    return {"content": [{"type": "text", "text": text}], "isError": False}
+
+
+def _err(message: str) -> dict[str, Any]:
+    return _ok({"ok": False, "error": message, "ready": False}) | {"isError": True}
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _save_trace(result: dict[str, Any], out_dir: Path) -> None:
+    tr = TraceLog()
+    for ev in result["events"]:
+        kind = ev.get("kind") or "event"
+        fields = {k: v for k, v in ev.items() if k not in ("i", "kind")}
+        tr.emit(kind, **fields)
+    tr.save(out_dir / "trace.json")
+
+
+def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name == "chronoforge_honesty":
+        lang = str(args.get("lang") or "en")
+        rep = honesty_report()
+        return _ok(
+            {
+                "ok": True,
+                "tool": name,
+                "version": __version__,
+                "protocol": PROTOCOL,
+                "tools": [t["name"] for t in _TOOLS],
+                "lang": lang,
+                "honesty": rep,
+                "accel": backend_info(),
+            }
+        )
+
+    if name == "chronoforge_doctor":
+        if bool(args.get("determinism")):
+            report = doctor_determinism()
+            report["accel"] = backend_info()
+            report["tool"] = name
+            report["ok"] = True
+            return _ok(report)
+        report = doctor_inbox(
+            seed=str(args.get("seed") or "42"),
+            buggy_double_send=bool(args.get("buggy")),
+        )
+        report["determinism"] = doctor_determinism()
+        report["accel"] = backend_info()
+        report["tool"] = name
+        return _ok(report)
+
+    if name == "chronoforge_run":
+        seed = str(args.get("seed") or "42")
+        out_dir = _safe_path(str(args.get("out") or "runs/mcp-demo"), field="out")
+        assert out_dir is not None
+        scenario_raw = args.get("scenario")
+        scenario = _safe_path(str(scenario_raw), field="scenario") if scenario_raw else None
+        net = str(args.get("net") or "local")
+        if net not in ("local", "replay"):
+            return _err("MCP allows only net=local|replay (no hybrid/live)")
+        steps = int(args.get("steps") or 500)
+        buggy = bool(args.get("buggy"))
+        invariant = str(args.get("invariant") or "no_double_send")
+        cas = Cassette(mode="record")
+        if scenario is not None:
+            result = run_scenario_file(scenario, seed=seed)
+        else:
+            result = run_inbox_agent(
+                seed=seed,
+                cassette=cas,
+                buggy_double_send=buggy,
+                max_steps=steps,
+            )
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _save_trace(result, out_dir)
+        check = check_run(result, invariant)
+        fp = build_fingerprint()
+        write_bundle(
+            out_dir,
+            seed=seed,
+            result=result,
+            check=check,
+            fingerprint=fp,
+            scenario=str(scenario) if scenario else None,
+            chaos={},
+            buggy_double_send=buggy,
+        )
+        _write_json(out_dir / "check.json", check)
+        exit_code = NO_COUNTEREXAMPLE if check.get("ok") else COUNTEREXAMPLE
+        return _ok(
+            {
+                "ok": bool(check.get("ok")),
+                "tool": name,
+                "exit_code": exit_code,
+                "seed": seed,
+                "net": net,
+                "trace_hash": result.get("trace_hash"),
+                "check": check,
+                "out": str(out_dir),
+                "bundle": str(out_dir / "bundle.json"),
+                "egress_used": False,
+            }
+        )
+
+    if name == "chronoforge_shrink_verify":
+        seed = str(args.get("seed") or "7")
+        by = str(args.get("by") or "send")
+        verify = bool(args.get("verify", True))
+        invariant = str(args.get("invariant") or "no_double_send")
+        out = _safe_path(str(args.get("out") or "runs/mcp-shrink.min.json"), field="out")
+        assert out is not None
+        payload = shrink_failing_inbox(
+            seed=seed,
+            invariant_id=invariant,
+            by=by,
+            verify=verify,
+        )
+        _write_json(out, payload)
+        verified = bool(payload.get("verified")) if verify else False
+        if verify and payload.get("shrunk") and not verified:
+            exit_code = SHRINK_NOT_REPRODUCIBLE
+        elif payload.get("shrunk") and (verified or not verify):
+            exit_code = COUNTEREXAMPLE
+        else:
+            exit_code = NO_COUNTEREXAMPLE
+        return _ok(
+            {
+                "ok": bool(payload.get("shrunk")),
+                "tool": name,
+                "exit_code": exit_code,
+                "seed": seed,
+                "by": by,
+                "shrunk": payload.get("shrunk"),
+                "verified": payload.get("verified") if verify else False,
+                "verify": payload.get("verify"),
+                "diff": payload.get("diff"),
+                "out": str(out),
+            }
+        )
+
+    if name == "chronoforge_verify_bundle":
+        raw = args.get("path")
+        if not raw:
+            return _err("path required")
+        path = _safe_path(str(raw), field="path")
+        assert path is not None
+        bundle_path = path / "bundle.json" if path.is_dir() else path
+        if not bundle_path.exists():
+            return _err(f"bundle not found: {bundle_path}")
+        bundle = read_bundle(bundle_path)
+        actual = build_fingerprint()
+        ver = verify_bundle(bundle, actual_fp=actual)
+        drift = classify_fingerprint(bundle.get("fingerprint") or {}, actual)
+        strict = bool(args.get("strict"))
+        ok = bool(ver.get("ok"))
+        if strict and not ok:
+            return _ok(
+                {
+                    "ok": False,
+                    "tool": name,
+                    "verify": ver,
+                    "drift": drift,
+                    "path": str(bundle_path),
+                    "strict": True,
+                }
+            ) | {"isError": True}
+        return _ok(
+            {
+                "ok": ok,
+                "tool": name,
+                "verify": ver,
+                "drift": drift,
+                "path": str(bundle_path),
+                "strict": strict,
+            }
+        )
+
+    return _err(f"unknown tool: {name}")
+
+
+def _reply(msg_id: Any, result: dict[str, Any]) -> None:
+    sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg_id, "result": result}) + "\n")
+    sys.stdout.flush()
+
+
+def _reply_error(msg_id: Any, code: int, message: str) -> None:
+    sys.stdout.write(
+        json.dumps(
+            {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
+        )
+        + "\n"
+    )
+    sys.stdout.flush()
+
+
+def handle_message(msg: dict[str, Any]) -> None:
+    method = msg.get("method")
+    msg_id = msg.get("id")
+    if method == "initialize":
+        _reply(
+            msg_id,
+            {
+                "protocolVersion": PROTOCOL,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": SERVER_NAME, "version": __version__},
+            },
+        )
+        return
+    if method == "notifications/initialized":
+        return
+    if method == "ping":
+        _reply(msg_id, {})
+        return
+    if method == "tools/list":
+        _reply(msg_id, {"tools": _TOOLS})
+        return
+    if method == "tools/call":
+        params = msg.get("params") or {}
+        name = str(params.get("name") or "")
+        arguments = dict(params.get("arguments") or {})
+        try:
+            _reply(msg_id, _handle(name, arguments))
+        except Exception as exc:  # noqa: BLE001 — surface to client
+            _reply_error(msg_id, -32000, str(exc))
+        return
+    if msg_id is not None:
+        _reply_error(msg_id, -32601, f"method not found: {method}")
+
+
+def run_stdio() -> int:
+    # Keep protocol stdout clean; never print banners.
+    for raw in sys.stdin:
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        handle_message(msg)
+    return 0
+
+
+def selftest() -> int:
+    """initialize → tools/list → doctor + honesty without Cursor."""
+    import io
+    from contextlib import redirect_stdout
+
+    lines = [
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": PROTOCOL,
+                    "capabilities": {},
+                    "clientInfo": {"name": "selftest", "version": "0"},
+                },
+            }
+        ),
+        json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "chronoforge_honesty", "arguments": {"lang": "en"}},
+            }
+        ),
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "chronoforge_doctor",
+                    "arguments": {"seed": "42", "determinism": True},
+                },
+            }
+        ),
+    ]
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        for line in lines:
+            handle_message(json.loads(line))
+    out_lines = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
+    if len(out_lines) < 4:
+        print("selftest: expected >=4 replies", file=sys.stderr)
+        return 1
+    tools = json.loads(out_lines[1])["result"]["tools"]
+    names = {t["name"] for t in tools}
+    expected = {t["name"] for t in _TOOLS}
+    if names != expected:
+        print(f"selftest: tool mismatch {names}", file=sys.stderr)
+        return 1
+    honesty = json.loads(out_lines[2])["result"]
+    text = honesty["content"][0]["text"]
+    payload = json.loads(text)
+    if payload.get("ready") is not False:
+        print("selftest: ready must be false", file=sys.stderr)
+        return 1
+    try:
+        _safe_path("../x", field="path")
+        print("selftest: traversal not rejected", file=sys.stderr)
+        return 1
+    except ValueError:
+        pass
+    # Tiny run in temp dir
+    with tempfile.TemporaryDirectory() as td:
+        out = str(Path(td) / "run")
+        res = _handle("chronoforge_run", {"seed": "42", "out": out, "steps": 50})
+        body = json.loads(res["content"][0]["text"])
+        if body.get("ready") is not False:
+            print("selftest: run ready must be false", file=sys.stderr)
+            return 1
+        bun = body.get("bundle")
+        v = _handle("chronoforge_verify_bundle", {"path": bun})
+        vbody = json.loads(v["content"][0]["text"])
+        if vbody.get("ready") is not False:
+            print("selftest: verify ready must be false", file=sys.stderr)
+            return 1
+    print("chronoforge mcp --selftest OK (ready=false)", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        raise SystemExit(selftest())
+    raise SystemExit(run_stdio())

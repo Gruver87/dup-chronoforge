@@ -35,6 +35,9 @@ export PYTHONHASHSEED=0
 # 0) scaffold (optional)
 chronoforge init --dir ./my-sim
 
+# 0b) MCP self-test (optional; Cursor uses `chronoforge mcp`)
+chronoforge mcp --selftest
+
 # 1) honesty — what we model / what we don't
 chronoforge honesty --lang en
 chronoforge doctor --determinism

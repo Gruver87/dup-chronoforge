@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.5 — 2026-12-14
+
+Wave5 **MCP Cursor surface** (DeepSeek + Qwen Max + principal):
+
+- `chronoforge mcp` stdio JSON-RPC `2024-11-05` + `--selftest`
+- Tools: `chronoforge_run`, `chronoforge_shrink_verify`, `chronoforge_verify_bundle`, `chronoforge_doctor`, `chronoforge_honesty`
+- `server.json`, `glama.json`, `docs/MCP.md`, `docs/GLAMA.md`, README badges + Cursor snippet
+- Path traversal rejected; MCP net limited to `local|replay` (no hybrid/live)
+- PEERS gaps table; Windows A/B/C install unchanged
+- `scripts/mcp_server.py` + console script `dup-chronoforge-mcp`
+
+Not PASS. Not soak. `ready=false`.
+
 ## 0.1.4 — 2026-12-14
 
 Wave4 **Windows pack + peer map** (DeepSeek + Qwen Max + principal):

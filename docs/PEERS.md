@@ -7,6 +7,17 @@
 | FoundationDB sim | DB simulation testing | Inspiration for determinism culture |
 | Hairspring | DST + doctor + MCP + backends | Closest discipline; we are agent-stack / cassette niche |
 | faultline / Moonpool / Moirae | Go/Rust/TS DST | Same family, different language surface |
-| **ChronoForge** | Python agent stacks, cassettes, hybrid egress opt-in, Windows zip/exe | Local, fail-closed, `ready=false` |
+| **ChronoForge** | Python agent stacks, cassettes, hybrid egress opt-in, Windows zip/exe, MCP | Local, fail-closed, `ready=false` |
+
+## Honest gaps (vs peers)
+
+| Gap | Peer has | ChronoForge 0.1.5 |
+|-----|----------|-------------------|
+| Hypervisor / full-system sim | Antithesis, VOPR | **No** — in-process only |
+| Disk / fsync faults | VOPR, faultline | **Not modeled** (honesty row) |
+| Multi-language SUT | Moonpool / Moirae | Python reference (+ Rust skeleton unwired) |
+| MCP agent surface | Hairspring, faultline, Roomba | **Yes** — `chronoforge mcp` (run / shrink_verify / verify_bundle / doctor / honesty) |
+| Live egress chaos | faultline network toxic | Opt-in hybrid in CLI only; **MCP forbids live egress** |
+| External audit / soak badge | — | **Never claimed** (`ready=false`) |
 
 We do **not** claim hypervisor fidelity, production chaos, or external audit readiness.

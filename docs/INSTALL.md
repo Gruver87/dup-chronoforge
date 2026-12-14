@@ -46,6 +46,17 @@ export PYTHONHASHSEED=0
 chronoforge doctor --seed 42
 ```
 
+## MCP (Cursor)
+
+After path A or C:
+
+```bat
+chronoforge mcp --selftest
+```
+
+Cursor snippet: [`MCP.md`](MCP.md). Glama: [`GLAMA.md`](GLAMA.md).  
+Portable zip (path B) is CLI-first; for MCP prefer pip/`chronoforge mcp` so Cursor can spawn stdio cleanly.
+
 ## First 60 seconds
 
 See [`BEGINNER.md`](BEGINNER.md) · [`BEGINNER.ru.md`](BEGINNER.ru.md).

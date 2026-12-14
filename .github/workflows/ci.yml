@@ -45,6 +45,10 @@ jobs:
           set -e
           test "$code" -eq 2
           chronoforge lint examples/inbox_agent.py
+          chronoforge mcp --selftest
+          test -f server.json
+          test -f glama.json
+
       - name: Rust crate skeleton (optional)
         run: |
           if command -v cargo >/dev/null 2>&1; then
