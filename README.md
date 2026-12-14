@@ -1,54 +1,76 @@
 # DUP ChronoForge
 
-**Deterministic simulator for agent stacks** — virtual time, seeded scheduler, LLM/tool cassettes, schedule shrinking.
+**Deterministic simulator for agent stacks** — virtual time, seeded scheduler, LLM/tool cassettes, schedule shrinking, doctor, bundles, explore.
 
-Green / matching `trace_hash` means **these bytes of a run were reproduced** — never PASS, never soak, never “agent is secure,” never an external-audit badge.
+Matching `trace_hash` means **these bytes of a run were reproduced** — never PASS, never soak, never “agent is secure,” never an external-audit badge. Machine field `ready` is always `false`.
+
+| You are… | Start here |
+|----------|------------|
+| New | [`docs/BEGINNER.md`](docs/BEGINNER.md) · [RU](docs/BEGINNER.ru.md) |
+| Checking claims | `chronoforge honesty` · [`docs/PURPOSE.md`](docs/PURPOSE.md) |
+| Need terms | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
 
 ```bash
 pip install -e .
-chronoforge run --seed 42 --out runs/demo
-chronoforge run --seed 7 --buggy --out runs/fail
+chronoforge honesty
+chronoforge doctor --seed 42 --ci
+chronoforge run --seed 42 --out runs/demo --explain
+chronoforge run --seed 7 --buggy --out runs/fail --explain
+chronoforge explain runs/fail/bundle.json
 chronoforge shrink --seed 7 --out runs/fail.min.json
+chronoforge explore --seed 1 --count 20 --buggy --out runs/hit
 chronoforge lint examples/dirty_agent.py
 ```
 
-## Why this exists
+PowerShell: same commands from `D:\DUP_Projects\dup-chronoforge`.
 
-Agent fleets fail in ways that wall-clock logs cannot replay. ChronoForge gives you:
+## What it models (honesty)
+
+| Layer | Modeled | Not modeled |
+|-------|---------|-------------|
+| Time | VirtualClock | wall-clock / NTP |
+| Scheduling | Seeded cooperative tasks | OS threads / processes |
+| LLM/tools | Cassettes (record/replay/strict) | live provider drift unless recorded |
+| Network | Sim mailbox + partition | real TCP/UDP/TLS |
+| Disk | — | fsync / corruption |
+| Hypervisor | — | Antithesis-class VMs |
+
+Full matrix: `chronoforge honesty --json`
+
+## Modules
 
 | Module | Role |
 |--------|------|
-| `vtime` | Virtual clock + deterministic timers (no wall-clock) |
+| `vtime` | Virtual clock + `peek_next` / jump-to-timer |
 | `sched` | Seeded cooperative scheduler + decision journal |
-| `cassette` | Record / replay / strict boundaries for LLM & tools |
-| `trace` | Canonical event log + stable `trace_hash` |
-| `faults` | Chaos as **seeded decisions** (timeout/dupe/drop/reorder) |
-| `shrink` | Delta-debug minimization of failing witnesses |
-| `props` | Invariants (`no_double_send`, orphans, budget) |
-| `boundary` | Lint against raw `time` / `random` / `uuid4` / sockets |
+| `cassette` | Record / replay / strict boundaries |
+| `trace` | Canonical event log + `trace_hash` |
+| `faults` | Seeded timeout/dupe/drop/reorder/**crash** |
+| `network` | SimNetwork mailbox + partition |
+| `doctor` | Dual-run determinism + first divergence |
+| `bundle` | Hand-off witness (`bundle.json` + fingerprint) |
+| `explore` | Search derived seeds until failure |
+| `explain` | Plain-language EN/RU for beginners |
+| `shrink` | Minimize failing send-witness |
+| `props` | Invariants |
+| `boundary` | Lint against raw `time`/`random`/`uuid4`/sockets |
 
-Inspired by the *discipline* of deterministic simulation (Antithesis-class), scoped to **local agent stacks** you own. No cloud required. No mandatory external audit to launch.
+## Peers (discipline, not clones)
+
+Hairspring · faultline · Moonpool · Moirae · TigerBeetle VOPR · FoundationDB sim · OpenThesis/Antithesis.  
+ChronoForge is the **Python agent-stack** niche: local, cassette-first, fail-closed, no mandatory audit.
 
 ## Not in this repo
 
-- Not a media/cinema engine (`dup-presenter`, `dup-content-engine`)
-- Not a seal / hole-map honesty product (`dup-blackbox`, `dup-proofpack`)
-- Not a trading/radar bot
-- Not an L1 / chain that waits on external audit
+Media engines, seal/hole-map products, trading bots, L1 chains.
 
-## Quick checks
+## Checks
 
 ```bash
 python -m unittest discover -s tests -q
-chronoforge run --scenario scenarios/agent_retry.json --out runs/retry
-chronoforge run --scenario scenarios/agent_double_send.json --out runs/mutant
 ```
 
-## Honesty
-
-- `ready` is always `false` in machine output.
-- Cassettes and traces are **observed artifacts**, not certifications.
-- Deliberation that selected this flagship: `docs/deliberation/` (DeepSeek + Qwen Max + principal vote).
+Deliberation (DeepSeek + Qwen Max): `docs/deliberation/`.
 
 ## License
 

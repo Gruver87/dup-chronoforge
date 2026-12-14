@@ -18,6 +18,7 @@ class FaultInjector:
             "dupe": float((profile or {}).get("dupe", 0.0)),
             "drop": float((profile or {}).get("drop", 0.0)),
             "reorder": float((profile or {}).get("reorder", 0.0)),
+            "crash": float((profile or {}).get("crash", 0.0)),
         }
         self._log: list[dict[str, Any]] = []
 
@@ -45,6 +46,10 @@ class FaultInjector:
             return base
         extra = self.seeds.rand_int("fault", "reorder_amt", call_id, lo=1, hi=5)
         return base + extra
+
+    def maybe_crash(self, task_id: str) -> bool:
+        """Seeded crash decision for a task (caller must restart / orphan explicitly)."""
+        return self._hit("crash", task_id)
 
     @property
     def log(self) -> list[dict[str, Any]]:

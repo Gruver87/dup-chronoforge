@@ -166,20 +166,15 @@ class Scheduler:
     def step_once(self) -> dict[str, Any] | None:
         """Run one ready task. Advances clock if nothing ready but timers pending."""
         if not self._ready:
-            if self.clock.snapshot()["pending"] == 0:
+            if self.clock.peek_next() is None:
                 return None
-            # Advance to next timer by running a tiny advance loop via run_until one fire
             before = self.clock.now
-            # Peek: advance large enough; VirtualClock doesn't expose peek — advance 1 repeatedly capped
-            # Use run_until_idle with small budget by scheduling nothing — instead advance in chunks
-            fired = 0
-            for _ in range(10_000):
-                if self._ready:
-                    break
-                pending = self.clock.snapshot()["pending"]
-                if pending == 0:
-                    break
-                fired += self.clock.advance(1)
+            fired = self.clock.advance_to_next() or 0
+            if not self._ready:
+                # Timer fired but did not enqueue work — try once more via snapshot
+                if self.clock.peek_next() is None:
+                    return None
+                fired += self.clock.advance_to_next() or 0
             if not self._ready:
                 return None
             self._decisions.append(

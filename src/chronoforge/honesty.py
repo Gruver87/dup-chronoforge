@@ -1,0 +1,66 @@
+"""Honesty matrix — what ChronoForge models vs does not claim."""
+
+from __future__ import annotations
+
+from typing import Any
+
+MATRIX: list[dict[str, str]] = [
+    {
+        "layer": "virtual time",
+        "modeled": "yes — VirtualClock",
+        "not_modeled": "wall-clock, NTP, host sleep",
+    },
+    {
+        "layer": "scheduler",
+        "modeled": "yes — seeded cooperative tasks",
+        "not_modeled": "OS threads, real preemption, multi-process races",
+    },
+    {
+        "layer": "LLM / tools",
+        "modeled": "yes — cassettes record/replay/strict",
+        "not_modeled": "live provider nondeterminism unless recorded",
+    },
+    {
+        "layer": "network",
+        "modeled": "sim mailbox + partition (in-process)",
+        "not_modeled": "real TCP/UDP, DNS, TLS, kernel buffers",
+    },
+    {
+        "layer": "disk / FS",
+        "modeled": "no",
+        "not_modeled": "fsync order, corruption, partial writes",
+    },
+    {
+        "layer": "hypervisor",
+        "modeled": "no",
+        "not_modeled": "Antithesis/OpenThesis-class VM determinism",
+    },
+    {
+        "layer": "security posture",
+        "modeled": "never claimed",
+        "not_modeled": "PASS / soak / audited / production-ready",
+    },
+]
+
+
+def honesty_report() -> dict[str, Any]:
+    return {
+        "schema": "dup.chronoforge.honesty/1",
+        "ready": False,
+        "ready_reason": "ChronoForge never emits ready=true.",
+        "matrix": MATRIX,
+        "tagline": "Matching trace_hash = observed determinism of a run — not PASS.",
+    }
+
+
+def honesty_text(*, lang: str = "en") -> str:
+    lines = []
+    if lang.lower().startswith("ru"):
+        lines.append("Матрица честности ChronoForge (что моделируем / чего нет):")
+        lines.append("ready всегда false. Совпадение trace_hash ≠ PASS / ≠ soak.")
+    else:
+        lines.append("ChronoForge honesty matrix (modeled / not modeled):")
+        lines.append("ready is always false. Matching trace_hash ≠ PASS / ≠ soak.")
+    for row in MATRIX:
+        lines.append(f"- {row['layer']}: modeled={row['modeled']} | not={row['not_modeled']}")
+    return "\n".join(lines)

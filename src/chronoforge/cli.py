@@ -10,8 +10,14 @@ from typing import Any
 
 from chronoforge import __version__
 from chronoforge.boundary import lint_file
+from chronoforge.bundle import read_bundle, verify_bundle, write_bundle
 from chronoforge.cassette import Cassette
+from chronoforge.doctor import doctor_inbox
+from chronoforge.explain import explain_bundle, explain_check, explain_doctor
+from chronoforge.explore import explore_seeds
+from chronoforge.fingerprint import build_fingerprint
 from chronoforge.harness import check_run, run_inbox_agent, run_scenario_file, shrink_failing_inbox
+from chronoforge.honesty import honesty_report, honesty_text
 from chronoforge.trace import TraceLog
 
 
@@ -35,13 +41,24 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _save_trace(result: dict[str, Any], out_dir: Path) -> TraceLog:
+    tr = TraceLog()
+    for ev in result["events"]:
+        kind = ev.get("kind") or "event"
+        fields = {k: v for k, v in ev.items() if k not in ("i", "kind")}
+        tr.emit(kind, **fields)
+    tr.save(out_dir / "trace.json")
+    return tr
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     chaos = _parse_chaos(args.chaos)
     cas = Cassette(mode="record")
     if args.cassette and Path(args.cassette).exists() and args.replay_cassette:
         cas = Cassette(args.cassette, mode="strict")
-    if args.scenario:
-        result = run_scenario_file(args.scenario, seed=args.seed)
+    scenario = args.scenario or None
+    if scenario:
+        result = run_scenario_file(scenario, seed=args.seed)
     else:
         result = run_inbox_agent(
             seed=args.seed,
@@ -54,53 +71,86 @@ def cmd_run(args: argparse.Namespace) -> int:
         cas.save(args.cassette)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    TraceLog()
-    # persist events via TraceLog reconstruct
-    tr = TraceLog()
-    for ev in result["events"]:
-        kind = ev.get("kind") or "event"
-        fields = {k: v for k, v in ev.items() if k not in ("i", "kind")}
-        tr.emit(kind, **fields)
-    tr.save(out_dir / "trace.json")
-    _write_json(out_dir / "run.json", {k: v for k, v in result.items() if k != "events"})
+    _save_trace(result, out_dir)
     check = check_run(result, args.invariant)
+    fp = build_fingerprint(
+        agent_paths=[Path("examples/inbox_agent.py")] if Path("examples/inbox_agent.py").exists() else [],
+        scenario_path=scenario,
+    )
+    _write_json(out_dir / "run.json", {k: v for k, v in result.items() if k != "events"} | {"seed": args.seed, "fingerprint": fp})
     _write_json(out_dir / "check.json", check)
-    print(json.dumps({"trace_hash": result["trace_hash"], "check": check, "out": str(out_dir)}, indent=2))
+    write_bundle(
+        out_dir,
+        seed=args.seed,
+        result=result,
+        check=check,
+        fingerprint=fp,
+        scenario=scenario,
+        chaos=chaos,
+        buggy_double_send=bool(args.buggy),
+    )
+    payload = {"trace_hash": result["trace_hash"], "check": check, "out": str(out_dir), "ready": False}
+    if args.explain:
+        payload["explain"] = explain_check(check, lang=args.lang)
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 0 if check["ok"] else 2
 
 
 def cmd_replay(args: argparse.Namespace) -> int:
     run_path = Path(args.run)
-    if run_path.is_dir():
-        trace_path = run_path / "trace.json"
-        check_path = run_path / "check.json"
-    else:
-        trace_path = run_path
-        check_path = run_path.with_name("check.json")
-    tr = TraceLog.load(trace_path)
-    expected = json.loads(check_path.read_text(encoding="utf-8")) if check_path.exists() else {}
-    # Re-run with same seed from sibling run.json if present
-    meta = {}
-    meta_path = trace_path.parent / "run.json"
-    if meta_path.exists():
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    seed = args.seed if args.seed is not None else (meta.get("summary") or {}).get("seed", 42)
-    result = run_inbox_agent(
-        seed=seed,
-        cassette=Cassette(args.cassette, mode="strict") if args.cassette else Cassette(mode="record"),
-        buggy_double_send=bool(args.buggy),
-    )
-    same = result["trace_hash"] == tr.trace_hash()
+    bundle_path = run_path / "bundle.json" if run_path.is_dir() else run_path
+    bundle = None
+    if bundle_path.exists() and bundle_path.name.endswith(".json"):
+        try:
+            bundle = read_bundle(bundle_path if bundle_path.name == "bundle.json" or run_path.suffix == ".json" else run_path)
+        except Exception:
+            bundle = None
+    if run_path.is_dir() and (run_path / "bundle.json").exists():
+        bundle = read_bundle(run_path)
+
+    seed: Any = args.seed
+    buggy = bool(args.buggy)
+    chaos: dict[str, float] = _parse_chaos(args.chaos)
+    if bundle:
+        seed = seed if seed is not None else bundle.get("seed", 42)
+        buggy = buggy or bool(bundle.get("buggy_double_send"))
+        chaos = chaos or dict(bundle.get("chaos") or {})
+        fp_issues = verify_bundle(bundle, actual_fp=build_fingerprint())
+        if args.ci and not fp_issues["ok"] and any("chronoforge_version" in i for i in fp_issues["issues"]):
+            print(json.dumps({"ok": False, "fingerprint": fp_issues}, indent=2))
+            return 2
+
+    if seed is None:
+        meta_path = (run_path if run_path.is_dir() else run_path.parent) / "run.json"
+        if meta_path.exists():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            seed = meta.get("seed") or (meta.get("summary") or {}).get("seed", 42)
+        else:
+            seed = 42
+
+    cas = Cassette(args.cassette, mode="strict") if args.cassette and Path(args.cassette).exists() else Cassette(mode="record")
+    result = run_inbox_agent(seed=seed, cassette=cas, chaos=chaos, buggy_double_send=buggy)
+    check = check_run(result, args.invariant)
+    expected_hash = None
+    if bundle:
+        expected_hash = bundle.get("trace_hash")
+    elif run_path.is_dir() and (run_path / "trace.json").exists():
+        expected_hash = TraceLog.load(run_path / "trace.json").trace_hash()
+
+    same = expected_hash is None or result["trace_hash"] == expected_hash
     payload = {
         "same_trace_hash": same,
-        "expected": tr.trace_hash(),
+        "expected": expected_hash,
         "got": result["trace_hash"],
-        "expected_check": expected,
-        "got_check": check_run(result, args.invariant),
+        "check": check,
+        "ready": False,
     }
-    print(json.dumps(payload, indent=2))
     if args.assert_same_signature and not same:
+        print(json.dumps(payload, indent=2))
         return 2
+    print(json.dumps(payload, indent=2))
+    if args.ci:
+        return 0 if same else 2
     return 0 if same else 2
 
 
@@ -108,14 +158,115 @@ def cmd_shrink(args: argparse.Namespace) -> int:
     payload = shrink_failing_inbox(seed=args.seed, invariant_id=args.invariant, chaos=_parse_chaos(args.chaos))
     out = Path(args.out)
     _write_json(out, payload)
-    print(json.dumps({"out": str(out), "shrunk": payload.get("shrunk"), "minimized_sends": payload.get("minimized_sends")}, indent=2))
+    print(json.dumps({"out": str(out), "shrunk": payload.get("shrunk"), "minimized_sends": payload.get("minimized_sends"), "ready": False}, indent=2))
     return 0 if payload.get("shrunk") else 2
 
 
 def cmd_lint(args: argparse.Namespace) -> int:
     findings = lint_file(args.path)
-    print(json.dumps({"path": args.path, "findings": findings, "ok": len(findings) == 0}, indent=2))
+    print(json.dumps({"path": args.path, "findings": findings, "ok": len(findings) == 0, "ready": False}, indent=2))
     return 0 if not findings else 2
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    report = doctor_inbox(
+        seed=args.seed,
+        chaos=_parse_chaos(args.chaos),
+        buggy_double_send=bool(args.buggy),
+    )
+    report["explain"] = explain_doctor(report, lang=args.lang)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    if args.ci:
+        return 0 if report.get("ok") else 2
+    return 0 if report.get("ok") else 2
+
+
+def cmd_bundle(args: argparse.Namespace) -> int:
+    run_dir = Path(args.run_dir)
+    run_meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8")) if (run_dir / "run.json").exists() else {}
+    check = json.loads((run_dir / "check.json").read_text(encoding="utf-8")) if (run_dir / "check.json").exists() else {"ok": None}
+    result = {
+        "trace_hash": run_meta.get("trace_hash")
+        or (TraceLog.load(run_dir / "trace.json").trace_hash() if (run_dir / "trace.json").exists() else None),
+        "summary": run_meta.get("summary"),
+        "faults": run_meta.get("faults"),
+        "cassette_stats": run_meta.get("cassette_stats"),
+    }
+    path = write_bundle(
+        run_dir,
+        seed=run_meta.get("seed", args.seed),
+        result=result,
+        check=check,
+        fingerprint=run_meta.get("fingerprint") or build_fingerprint(),
+        buggy_double_send=bool(run_meta.get("buggy_double_send")),
+        chaos=run_meta.get("chaos") or {},
+    )
+    print(json.dumps({"bundle": str(path), "ready": False}, indent=2))
+    return 0
+
+
+def cmd_explain(args: argparse.Namespace) -> int:
+    target = Path(args.target)
+    if target.is_dir() or target.name == "bundle.json" or (target.suffix == ".json" and "bundle" in target.name):
+        bundle = read_bundle(target)
+        text = explain_bundle(bundle, lang=args.lang)
+    elif target.name == "check.json" or target.suffix == ".json":
+        data = json.loads(target.read_text(encoding="utf-8"))
+        if "first_divergence" in data or "trace_hash_a" in data:
+            text = explain_doctor(data, lang=args.lang)
+        else:
+            text = explain_check(data, lang=args.lang)
+    else:
+        text = f"unknown target: {target}"
+    print(text)
+    return 0
+
+
+def cmd_explore(args: argparse.Namespace) -> int:
+    report = explore_seeds(
+        base_seed=args.seed,
+        count=args.count,
+        until_fail=not args.all,
+        chaos=_parse_chaos(args.chaos),
+        buggy_double_send=bool(args.buggy),
+        invariant_id=args.invariant,
+    )
+    if report.get("failing") and args.out:
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        failing = report["failing"]
+        _write_json(out / "explore_hit.json", {k: v for k, v in failing.items() if k != "events"})
+        if failing.get("events"):
+            tr = TraceLog()
+            for ev in failing["events"]:
+                tr.emit(ev.get("kind") or "event", **{k: v for k, v in ev.items() if k not in ("i", "kind")})
+            tr.save(out / "trace.json")
+            write_bundle(
+                out,
+                seed=failing.get("seed"),
+                result={"trace_hash": failing.get("trace_hash"), "summary": (failing.get("result") or {}).get("summary")},
+                check=failing.get("check") or {},
+                fingerprint=build_fingerprint(),
+                chaos=_parse_chaos(args.chaos),
+                buggy_double_send=bool(args.buggy),
+            )
+    out_report = {k: v for k, v in report.items() if k != "failing"}
+    if report.get("failing"):
+        out_report["failing"] = {k: v for k, v in report["failing"].items() if k != "events"}
+    else:
+        out_report["failing"] = None
+    print(json.dumps(out_report, indent=2, ensure_ascii=False))
+    if args.ci and args.buggy:
+        return 0 if report.get("found_failure") else 2
+    return 0
+
+
+def cmd_honesty(args: argparse.Namespace) -> int:
+    if args.json:
+        print(json.dumps(honesty_report(), indent=2, ensure_ascii=False))
+    else:
+        print(honesty_text(lang=args.lang))
+    return 0
 
 
 def cmd_version(_: argparse.Namespace) -> int:
@@ -141,15 +292,19 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--buggy", action="store_true", help="enable double-send mutant")
     run.add_argument("--invariant", default="no_double_send")
     run.add_argument("--scenario", default="")
+    run.add_argument("--explain", action="store_true")
+    run.add_argument("--lang", default="en", choices=["en", "ru"])
     run.set_defaults(func=cmd_run)
 
-    rep = sub.add_parser("replay", help="replay a saved run and compare trace_hash")
-    rep.add_argument("run", help="run dir or trace.json")
+    rep = sub.add_parser("replay", help="replay from run dir / bundle.json")
+    rep.add_argument("run", help="run dir or bundle.json")
     rep.add_argument("--seed", default=None)
     rep.add_argument("--cassette", default="")
+    rep.add_argument("--chaos", default="")
     rep.add_argument("--buggy", action="store_true")
     rep.add_argument("--invariant", default="no_double_send")
     rep.add_argument("--assert-same-signature", action="store_true")
+    rep.add_argument("--ci", action="store_true")
     rep.set_defaults(func=cmd_replay)
 
     sh = sub.add_parser("shrink", help="shrink a failing mutant to minimal sends")
@@ -162,6 +317,40 @@ def build_parser() -> argparse.ArgumentParser:
     li = sub.add_parser("lint", help="determinism lint on an agent source file")
     li.add_argument("path")
     li.set_defaults(func=cmd_lint)
+
+    doc = sub.add_parser("doctor", help="dual-run determinism check")
+    doc.add_argument("--seed", default="42")
+    doc.add_argument("--chaos", default="")
+    doc.add_argument("--buggy", action="store_true")
+    doc.add_argument("--ci", action="store_true")
+    doc.add_argument("--lang", default="en", choices=["en", "ru"])
+    doc.set_defaults(func=cmd_doctor)
+
+    bun = sub.add_parser("bundle", help="(re)write bundle.json for a run dir")
+    bun.add_argument("run_dir")
+    bun.add_argument("--seed", default="42")
+    bun.set_defaults(func=cmd_bundle)
+
+    ex = sub.add_parser("explain", help="plain-language explanation of check/doctor/bundle")
+    ex.add_argument("target")
+    ex.add_argument("--lang", default="en", choices=["en", "ru"])
+    ex.set_defaults(func=cmd_explain)
+
+    exp = sub.add_parser("explore", help="search seed space until first failure")
+    exp.add_argument("--seed", default="1", help="base seed")
+    exp.add_argument("--count", type=int, default=50)
+    exp.add_argument("--all", action="store_true", help="do not stop at first failure")
+    exp.add_argument("--chaos", default="")
+    exp.add_argument("--buggy", action="store_true")
+    exp.add_argument("--invariant", default="no_double_send")
+    exp.add_argument("--out", default="")
+    exp.add_argument("--ci", action="store_true")
+    exp.set_defaults(func=cmd_explore)
+
+    hon = sub.add_parser("honesty", help="print honesty matrix")
+    hon.add_argument("--json", action="store_true")
+    hon.add_argument("--lang", default="en", choices=["en", "ru"])
+    hon.set_defaults(func=cmd_honesty)
 
     ver = sub.add_parser("version", help="print version")
     ver.set_defaults(func=cmd_version)

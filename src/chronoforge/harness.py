@@ -46,6 +46,12 @@ def run_inbox_agent(
     def worker(s: Scheduler, task: Task) -> None:
         trace.emit("task.spawn", task_id=task.task_id, vt=s.clock.now)
         for msg in list(world["inbox"]):
+            if faults.maybe_crash(task.task_id):
+                trace.emit("fault.crash", task_id=task.task_id, at=msg, vt=s.clock.now)
+                # Crash without task.done → orphan unless restarted (honesty: explicit)
+                task.cancelled = True
+                return
+
             if faults.maybe_drop(msg):
                 trace.emit("fault.drop", message_id=msg, vt=s.clock.now)
                 continue

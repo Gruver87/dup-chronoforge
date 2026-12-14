@@ -1,13 +1,15 @@
 # START HERE — ChronoForge
 
-```bash
-cd dup-chronoforge
+Novice: [`BEGINNER.md`](BEGINNER.md) · [`BEGINNER.ru.md`](BEGINNER.ru.md)
+
+```powershell
+cd D:\DUP_Projects\dup-chronoforge
 pip install -e .
 python -m unittest discover -s tests -q
-chronoforge run --seed 42 --out runs/demo
-chronoforge run --seed 7 --buggy --out runs/fail
-chronoforge shrink --seed 7 --out runs/fail.min.json
+chronoforge honesty --lang ru
+chronoforge doctor --seed 42 --ci
+chronoforge run --seed 7 --buggy --out runs\fail --explain --lang ru
+chronoforge explain runs\fail\bundle.json --lang ru
 ```
 
-Matching `trace_hash` across runs with the same seed = observed determinism.
-That is **not** PASS / soak / external audit.
+Matching `trace_hash` = observed determinism. Not PASS / not soak.

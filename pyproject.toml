@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dup-chronoforge"
-version = "0.1.0"
+version = "0.1.1"
 description = "Deterministic simulator for agent stacks — virtual time, seeded scheduler, LLM cassettes, schedule shrinking. Not PASS. Not soak."
 readme = "README.md"
 requires-python = ">=3.11"
