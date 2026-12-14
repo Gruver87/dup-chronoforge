@@ -29,9 +29,22 @@ jobs:
           test -f runs/ci-demo/bundle.json
           chronoforge verify-bundle runs/ci-demo/bundle.json
           chronoforge replay runs/ci-demo --ci
+          set +e
           chronoforge shrink --seed 7 --by send --verify --out runs/ci.min.json
+          shrink_send=$?
           chronoforge shrink --seed 7 --by choice --verify --out runs/ci.choice.min.json
+          shrink_choice=$?
+          set -e
+          # 10 = COUNTEREXAMPLE_VERIFIED (expected for buggy mutant + --verify)
+          test "$shrink_send" -eq 10
+          test "$shrink_choice" -eq 10
           chronoforge explore --seed 1 --count 10 --buggy --out runs/ci-hit
+          set +e
+          chronoforge lint examples/dirty_agent.py
+          code=$?
+          set -e
+          test "$code" -eq 2
+          chronoforge lint examples/inbox_agent.py
       - name: Rust crate skeleton (optional)
         run: |
           if command -v cargo >/dev/null 2>&1; then
@@ -39,9 +52,3 @@ jobs:
           else
             echo "cargo not installed — Python reference only (expected)"
           fi
-          set +e
-          chronoforge lint examples/dirty_agent.py
-          code=$?
-          set -e
-          test "$code" -eq 2
-          chronoforge lint examples/inbox_agent.py
