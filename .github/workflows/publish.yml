@@ -1,0 +1,80 @@
+# DUP ChronoForge — PyPI via Trusted Publishing (OIDC)
+#
+# Trusted Publisher on pypi.org must match this filename: publish.yml
+# (Owner Gruver87 / repo dup-chronoforge / workflow publish.yml / no environment)
+#
+# PyPI is distribution only. ready=false. Not PASS / not soak.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    name: Publish to PyPI (OIDC)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist + wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+
+      - name: Publish to PyPI (Trusted Publishing — OIDC)
+        # Publisher must match: .github/workflows/publish.yml
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          print-hash: true
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          cat > /tmp/release_notes.md <<'MD'
+          ## DUP ChronoForge
+
+          ### Install
+          ```bash
+          pip install dup-chronoforge
+          uvx --from dup-chronoforge chronoforge
+          ```
+          PyPI is **distribution only**. Matching `trace_hash` means these bytes
+          of a run were reproduced — never PASS, never soak. Machine `ready` is
+          always false.
+
+          ### MCP
+          ```bash
+          chronoforge mcp
+          ```
+          Sibling BlackBox stays a separate MCP — no tool merge.
+
+          ### Honesty
+          - ≠ PASS / soak / production-ready
+          - ≠ external audit badge
+          - Glama listing ≠ readiness
+          MD
+          sed -i 's/^          //' /tmp/release_notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.whl dist/*.tar.gz --clobber
+            gh release edit "$TAG" --notes-file /tmp/release_notes.md
+          else
+            gh release create "$TAG" dist/*.whl dist/*.tar.gz \
+              --title "$TAG" \
+              --notes-file /tmp/release_notes.md
+          fi

@@ -9,7 +9,7 @@ description = "Deterministic simulator for agent stacks — virtual time, seeded
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-authors = [{ name = "DUP Labs", email = "noreply@dup.labs" }]
+authors = [{ name = "DUP Labs", email = "gruver87@users.noreply.github.com" }]
 keywords = ["agents", "determinism", "simulator", "replay", "shrinking", "mcp", "dup-labs"]
 classifiers = [
   "Development Status :: 3 - Alpha",

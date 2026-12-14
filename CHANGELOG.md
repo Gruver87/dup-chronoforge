@@ -10,8 +10,10 @@ Wave12 **failure_id + history-check + fork-lite** (DeepSeek + Qwen Max + princip
 - Cassette save redacts secret-like keys; repro drift → `divergence_point`
 - MCP `chronoforge_case_check`
 - GAPS: elle/fork lite + triage/redaction closed; full Elle/multiverse LATER
+- PyPI path: `.github/workflows/publish.yml` (OIDC Trusted Publisher) + `docs/PYPI.md`
+- Author email → `gruver87@users.noreply.github.com` (PyPI metadata)
 
-Not PASS. Not soak. `ready=false`.
+Not PASS. Not soak. `ready=false`. First PyPI upload is distribution only.
 
 ## 0.1.11 — 2026-12-15
 
