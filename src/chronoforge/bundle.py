@@ -46,6 +46,7 @@ def write_bundle(
         "faults": result.get("faults"),
         "cassette_stats": result.get("cassette_stats"),
         "egress": {"mode": "none", "fingerprint": None},
+        "replay_contract_version": 1,
         "ready": False,
         "ready_reason": "Bundle is an observed witness — not PASS / not soak.",
         "honesty": "Replay only proves matching bytes under matching fingerprint.",
@@ -87,10 +88,18 @@ def verify_bundle(bundle: dict[str, Any], *, actual_fp: dict[str, Any] | None = 
         issues.append(f"schema_version unsupported: {ver}")
     if actual_fp is not None:
         issues.extend(compare_fingerprints(bundle.get("fingerprint") or {}, actual_fp))
+    warnings: list[str] = []
+    rcv = bundle.get("replay_contract_version")
+    if rcv is None:
+        warnings.append("replay_contract_version missing (pre-0.1.11 bundle) — soft")
+    elif int(rcv) != 1:
+        issues.append(f"replay_contract_version unsupported: {rcv}")
     return {
         "ok": len(issues) == 0,
         "issues": issues,
+        "warnings": warnings,
         "schema_version": ver,
+        "replay_contract_version": rcv,
         "ready": False,
         "honesty": "verify ok = schema/fingerprint match — not PASS.",
     }

@@ -46,11 +46,23 @@ def _safe_print(text: str) -> None:
         sys.stdout.buffer.write((text + "\n").encode(enc, errors="replace"))
 
 
-def _emit(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+def _emit(args: argparse.Namespace, payload: dict[str, Any], *, exit_code: int | None = None) -> None:
+    body = dict(payload)
+    if exit_code is not None and "next_steps" not in body:
+        from chronoforge.nextstep import next_steps
+
+        body["next_steps"] = next_steps(
+            exit_code,
+            context={
+                "out": body.get("out") or body.get("path"),
+                "case_id": body.get("case_id"),
+                "code": body.get("code"),
+            },
+        )
     if getattr(args, "format", "json") == "ndjson":
-        print_ndjson(payload)
+        print_ndjson(body)
     else:
-        _safe_print(json.dumps(payload, indent=2, ensure_ascii=False))
+        _safe_print(json.dumps(body, indent=2, ensure_ascii=False))
 
 
 def _parse_chaos(raw: str | None) -> dict[str, float]:
@@ -374,6 +386,7 @@ def cmd_repro(args: argparse.Namespace) -> int:
         emit_env=bool(getattr(args, "emit_env", False)),
         dry_run=bool(getattr(args, "dry_run", False)),
         repeat=int(getattr(args, "repeat", 1) or 1),
+        emit_script=bool(getattr(args, "emit_script", False)),
     )
     if not bool(getattr(args, "dry_run", False)):
         rec = register_case(
@@ -385,8 +398,25 @@ def cmd_repro(args: argparse.Namespace) -> int:
         payload["case_id"] = rec["case_id"]
     elif case_id:
         payload["case_id"] = case_id
-    _emit(args, payload)
+    _emit(args, payload, exit_code=int(code))
     return int(code)
+
+
+def cmd_case_pin(args: argparse.Namespace) -> int:
+    from chronoforge.pins import pin_case
+
+    rec = pin_case(args.case_id, expect=args.expect)
+    _emit(args, rec, exit_code=XC.NO_COUNTEREXAMPLE)
+    return XC.NO_COUNTEREXAMPLE
+
+
+def cmd_case_check(args: argparse.Namespace) -> int:
+    from chronoforge.pins import check_all_pins
+
+    report = check_all_pins()
+    code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.PIN_VIOLATION
+    _emit(args, report, exit_code=code)
+    return code
 
 
 def cmd_cassette_validate(args: argparse.Namespace) -> int:
@@ -447,6 +477,17 @@ def cmd_explain(args: argparse.Namespace) -> int:
 
 
 def cmd_explore(args: argparse.Namespace) -> int:
+    if getattr(args, "plan", False):
+        from chronoforge.plan import build_explore_plan
+
+        plan = build_explore_plan(
+            seed_start=int(args.seed) if str(args.seed).isdigit() else 0,
+            budget_steps=int(getattr(args, "budget_steps", None) or 1000),
+            invariant=args.invariant,
+            buggy=bool(args.buggy),
+        )
+        _emit(args, plan, exit_code=XC.PLAN_ONLY)
+        return XC.PLAN_ONLY
     budget = getattr(args, "budget_steps", None)
     report = explore_seeds(
         base_seed=args.seed,
@@ -594,7 +635,20 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument("--invariant", default="no_double_send")
     exp.add_argument("--out", default="")
     exp.add_argument("--ci", action="store_true")
+    exp.add_argument("--plan", action="store_true", help="print plan_v1 JSON only (exit 45)")
+    exp.add_argument("--format", default="json", choices=["json", "ndjson"])
     exp.set_defaults(func=cmd_explore)
+
+    case = sub.add_parser("case", help="regression pins for case_id")
+    case_sub = case.add_subparsers(dest="case_cmd")
+    cpin = case_sub.add_parser("pin", help="pin expect fail|pass for a case_id")
+    cpin.add_argument("case_id")
+    cpin.add_argument("--expect", required=True, choices=["fail", "pass"])
+    cpin.add_argument("--format", default="json", choices=["json", "ndjson"])
+    cpin.set_defaults(func=cmd_case_pin)
+    cchk = case_sub.add_parser("check", help="re-run all pins (exit 44 on violation)")
+    cchk.add_argument("--format", default="json", choices=["json", "ndjson"])
+    cchk.set_defaults(func=cmd_case_check)
 
     hon = sub.add_parser("honesty", help="print honesty matrix")
     hon.add_argument("--json", action="store_true")
@@ -624,6 +678,7 @@ def build_parser() -> argparse.ArgumentParser:
     repro.add_argument("--case-id", default=None, help="resolve path from .chronoforge/cases/<id>.json")
     repro.add_argument("--invariant", default="no_double_send")
     repro.add_argument("--emit-env", action="store_true", help="include python/platform/version snapshot")
+    repro.add_argument("--emit-script", action="store_true", help="include copy-paste repro one-liner")
     repro.add_argument("--dry-run", action="store_true", help="plan only (no execution)")
     repro.add_argument("--repeat", type=int, default=1, help="consecutive repros (1..5)")
     repro.add_argument("--format", default="json", choices=["json", "ndjson"])

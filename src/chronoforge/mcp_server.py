@@ -58,6 +58,11 @@ _TOOLS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "Optional honesty ledger session id",
                 },
+                "dry_run": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Return plan_v1 only (no execution)",
+                },
             },
         },
     },
@@ -187,6 +192,11 @@ _TOOLS: list[dict[str, Any]] = [
                 "session_id": {
                     "type": "string",
                     "description": "Optional honesty ledger session id to append an observation",
+                },
+                "emit_script": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Include copy-paste repro one-liner in script field",
                 },
             },
         },
@@ -330,6 +340,7 @@ def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
             emit_env=bool(args.get("emit_env")),
             dry_run=bool(args.get("dry_run")),
             repeat=int(args.get("repeat") or 1),
+            emit_script=bool(args.get("emit_script")),
         )
         payload["tool"] = name
         payload["ok"] = True
@@ -409,6 +420,20 @@ def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
         steps = int(args.get("steps") or 500)
         buggy = bool(args.get("buggy"))
         invariant = str(args.get("invariant") or "no_double_send")
+        if bool(args.get("dry_run")):
+            from chronoforge.exit_codes import PLAN_ONLY
+            from chronoforge.plan import build_run_plan
+
+            plan = build_run_plan(
+                seed=seed,
+                out=str(out_dir),
+                buggy=buggy,
+                steps=steps,
+                invariant=invariant,
+            )
+            plan["tool"] = name
+            plan["ok"] = True
+            return _ok(plan, exit_code=PLAN_ONLY)
         cas = Cassette(mode="record")
         if scenario is not None:
             result = run_scenario_file(scenario, seed=seed)

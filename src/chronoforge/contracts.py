@@ -46,8 +46,8 @@ GAPS: list[dict[str, Any]] = [
         "id": "replay_contract_v1",
         "level": "med",
         "since": "0.1.7",
-        "fixed_in": None,
-        "summary": "Cross-machine replay contract (libc/deps hash) is partial — fingerprint only",
+        "fixed_in": "0.1.11",
+        "summary": "replay_contract_version=1 on bundles + verify warnings; cross-OS evidence still partial",
     },
     {
         "id": "egress_ip_pin",
@@ -97,6 +97,34 @@ GAPS: list[dict[str, Any]] = [
         "since": "0.1.10",
         "fixed_in": None,
         "summary": "Full varied_env repro matrix / hash-chain ledger — LATER",
+    },
+    {
+        "id": "case_pins",
+        "level": "med",
+        "since": "0.1.10",
+        "fixed_in": "0.1.11",
+        "summary": "case pin/check anti-regression expect fail|pass (closed in 0.1.11)",
+    },
+    {
+        "id": "failpoints_buggify",
+        "level": "med",
+        "since": "0.1.10",
+        "fixed_in": "0.1.11",
+        "summary": "Deterministic failpoints API (seed-derived; closed in 0.1.11)",
+    },
+    {
+        "id": "elle_history_checker",
+        "level": "high",
+        "since": "0.1.11",
+        "fixed_in": None,
+        "summary": "Jepsen/Elle-class history checkers — LATER",
+    },
+    {
+        "id": "fork_multiverse",
+        "level": "med",
+        "since": "0.1.11",
+        "fixed_in": None,
+        "summary": "Fork from choice prefix / multiverse-lite — LATER",
     },
 ]
 

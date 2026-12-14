@@ -10,6 +10,9 @@
 | Exit 10 on shrink | Counterexample verified | Expected for buggy mutant — not a product PASS |
 | Exit 20 / vacuous | Shrink re-exec empty | Check invariant / seed; see EXIT_CODES.md |
 | Exit 42 explore | Budget exhausted | Raise `--budget-steps` or narrow seed space |
+| Exit 44 `PIN_VIOLATION` | Pin expect mismatch | `case check --format json`; re-pin after intentional change |
+| Exit 45 `PLAN_ONLY` | `--plan` / dry_run | Expected — remove `--plan` to execute |
+| `next_steps` in JSON | Guidance after nonzero exit | Run the listed commands; not a PASS badge |
 | Exit 60 / `USAGE_CONFIG` | Missing path/args | Pass `path` or `--case-id` |
 | `blackbox_ref_unresolved` | Ref without path | Resolve to ChronoForge bundle; see BLACKBOX_BRIDGE.md |
 | `path_rejected` | `..` / `~` in path | Use relative workspace paths only |

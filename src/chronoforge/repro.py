@@ -48,6 +48,14 @@ def emit_env_snapshot() -> dict[str, Any]:
     }
 
 
+def emit_repro_script(path: Path | str, *, expected_exit: int | None = None) -> str:
+    """One-line copy-paste repro for issues (paths as posix). Not PASS."""
+    p = Path(path).resolve()
+    target = p if p.name == "bundle.json" or p.suffix == ".json" else p
+    exp = "" if expected_exit is None else f"  # expect exit {expected_exit}"
+    return f'PYTHONHASHSEED=0 chronoforge repro "{target.as_posix()}" --emit-env{exp}'
+
+
 def repro_bundle(
     path: Path | str,
     *,
@@ -55,6 +63,7 @@ def repro_bundle(
     emit_env: bool = False,
     dry_run: bool = False,
     repeat: int = 1,
+    emit_script: bool = False,
 ) -> tuple[dict[str, Any], int]:
     """Replay bundle seed/chaos/buggy; return (payload, exit_code). ready=false."""
     bundle = read_bundle(path)
@@ -62,6 +71,7 @@ def repro_bundle(
     buggy = bool(bundle.get("buggy_double_send"))
     chaos = dict(bundle.get("chaos") or {})
     expected = bundle.get("trace_hash")
+    rcv = bundle.get("replay_contract_version")
     agent_hint = (
         "Cursor fix-loop: (1) chronoforge_run buggy → (2) edit code → "
         "(3) chronoforge_repro on the same out/bundle → read same_trace_hash/check. "
@@ -77,12 +87,15 @@ def repro_bundle(
             "buggy_double_send": buggy,
             "expected": expected,
             "same_trace_hash": None,
+            "replay_contract_version": rcv if rcv is not None else 1,
             "ready": False,
             "honesty": "dry_run plan only — not executed, not PASS.",
             "agent_hint": agent_hint,
         }
         if emit_env:
             payload["env"] = emit_env_snapshot()
+        if emit_script:
+            payload["script"] = emit_repro_script(path)
         return payload, NO_COUNTEREXAMPLE
 
     reps = max(1, min(int(repeat), 5))
@@ -100,6 +113,7 @@ def repro_bundle(
     got = hashes[-1]
     same = all(h == expected for h in hashes)
     stable = len(set(hashes)) == 1
+    code = REPLAY_DRIFT if not same else (NO_COUNTEREXAMPLE if last_check.get("ok") else COUNTEREXAMPLE)
     payload = {
         "schema_version": "cf-repro/1",
         "dry_run": False,
@@ -113,6 +127,8 @@ def repro_bundle(
         "buggy_double_send": buggy,
         "check": last_check,
         "path": str(path),
+        "replay_contract_version": rcv if rcv is not None else 1,
+        "diff": None if same else {"expected_trace_hash": expected, "got_trace_hash": got},
         "ready": False,
         "honesty": (
             "repro matches bytes under this envelope — not PASS. "
@@ -122,6 +138,8 @@ def repro_bundle(
     }
     if emit_env:
         payload["env"] = emit_env_snapshot()
+    if emit_script:
+        payload["script"] = emit_repro_script(path, expected_exit=code)
     if not same:
         return payload, REPLAY_DRIFT
     if last_check.get("ok"):

@@ -23,8 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestVersion(unittest.TestCase):
-    def test_version_0110(self) -> None:
-        self.assertEqual(__version__, "0.1.10")
+    def test_version_at_least_0110(self) -> None:
+        parts = [int(x) for x in __version__.split(".")]
+        self.assertGreaterEqual(parts, [0, 1, 10])
 
 
 class TestCaseRegistry(unittest.TestCase):

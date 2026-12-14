@@ -20,6 +20,8 @@ SHRINK_NOT_REPRODUCIBLE = 71
 BUNDLE_SCHEMA_UNSUPPORTED = 72
 CASSETTE_INVALID = 73
 BUDGET_EXHAUSTED = 42
+PIN_VIOLATION = 44
+PLAN_ONLY = 45
 SCHEMA_MISMATCH = 74
 
 TABLE: dict[int, str] = {
@@ -40,5 +42,7 @@ TABLE: dict[int, str] = {
     BUNDLE_SCHEMA_UNSUPPORTED: "BUNDLE_SCHEMA_UNSUPPORTED",
     CASSETTE_INVALID: "CASSETTE_INVALID",
     BUDGET_EXHAUSTED: "BUDGET_EXHAUSTED (explore budget, no verified bug — not PASS)",
+    PIN_VIOLATION: "PIN_VIOLATION (case pin expect mismatch — not PASS)",
+    PLAN_ONLY: "PLAN_ONLY (explore --plan / dry-run — not executed)",
     SCHEMA_MISMATCH: "SCHEMA_MISMATCH (cassette/bundle schema_version)",
 }

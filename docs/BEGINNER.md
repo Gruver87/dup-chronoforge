@@ -54,10 +54,14 @@ chronoforge verify-bundle runs/fail/bundle.json
 chronoforge repro runs/fail --emit-env
 # note case_id in JSON → chronoforge repro --case-id <id>
 chronoforge import-blackbox --artifact path/to/recording.jsonl   # dry-run
+chronoforge case pin <case_id> --expect fail
+chronoforge case check
+chronoforge explore --plan --buggy
+chronoforge repro runs/fail --emit-script
 chronoforge mcp --selftest
 # In Cursor after a code fix: MCP tool chronoforge_repro { "path": "runs/fail" }
 # BlackBox (optional sibling MCP): docs/BLACKBOX_BRIDGE.md — do not merge tools
-# Stuck? docs/TROUBLESHOOTING.md
+# Stuck? docs/TROUBLESHOOTING.md — JSON also has next_steps
 ```
 
 ## Five commands

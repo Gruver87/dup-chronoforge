@@ -13,6 +13,8 @@
 | 31 | REPLAY_DRIFT | Trace/fingerprint drift on replay |
 | 40 | ENGINE_ERROR | Reserved |
 | 42 | BUDGET_EXHAUSTED | `explore` budget ended without verified bug — **not PASS** |
+| 44 | PIN_VIOLATION | `case check` pin expect mismatch — **not PASS** |
+| 45 | PLAN_ONLY | `explore --plan` / MCP `run` dry_run — plan printed, not executed |
 | 50 | POLICY_EGRESS | Egress blocked |
 | 60 | USAGE_CONFIG | Bad flags (e.g. hybrid without allowlist) |
 | 70 | BUNDLE_TAMPERED | `verify-bundle` mismatch |

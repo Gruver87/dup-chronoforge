@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.11 — 2026-12-15
+
+Wave11 **replay_contract + pins + failpoints + nextstep** (DeepSeek + Qwen Max + principal):
+
+- Bundles stamp `replay_contract_version=1`; verify soft-warns on legacy
+- `chronoforge case pin|check` anti-regression (exit 44)
+- Deterministic `failpoints` API; `explore --plan` / MCP run `dry_run` → plan_v1 (exit 45)
+- CLI `next_steps` by exit code; `repro --emit-script` (+ MCP `script`)
+- GAPS: `replay_contract_v1` / `case_pins` / `failpoints_buggify` closed; Elle/fork LATER
+
+Not PASS. Not soak. `ready=false`.
+
 ## 0.1.10 — 2026-12-15
 
 Wave10 **case_id + honesty ledger + import-blackbox** (DeepSeek + Qwen Max + principal):
