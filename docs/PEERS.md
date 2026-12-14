@@ -18,6 +18,7 @@
 | Multi-language SUT | Moonpool / Moirae | Python reference (+ Rust skeleton unwired) |
 | MCP agent surface | Hairspring, faultline, Roomba | **Yes** — `chronoforge mcp` (run / shrink_verify / verify_bundle / doctor / honesty) |
 | Cross-OS install | ProofPack pip/uvx | **Yes** — pip/uvx + `install.sh` + Win bat/exe; *nix portable tar **LATER** |
+| Session flight recorder | **dup-blackbox** | Sibling MCP only — [`BLACKBOX_BRIDGE.md`](BLACKBOX_BRIDGE.md), **no tool merge** |
 | Live egress chaos | faultline network toxic | Opt-in hybrid in CLI only; **MCP forbids live egress** |
 | External audit / soak badge | — | **Never claimed** (`ready=false`) |
 

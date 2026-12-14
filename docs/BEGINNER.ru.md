@@ -32,6 +32,21 @@ chronoforge version
 # Linux/mac: ./install.sh
 ```
 
+## Пять минут (ожидаемое)
+
+```powershell
+$env:PYTHONHASHSEED=0
+pip install -e .
+chronoforge honesty --lang ru          # ready=false — норма
+chronoforge doctor --seed 42
+chronoforge run --seed 7 --buggy --out runs/fail
+chronoforge shrink --seed 7 --by send --verify --out runs/fail.min.json
+# exit 10 = COUNTEREXAMPLE_VERIFIED (баг найден ≠ PASS)
+chronoforge verify-bundle runs/fail/bundle.json
+chronoforge repro runs/fail --emit-env
+chronoforge mcp --selftest
+```
+
 ## Пять команд
 
 ```powershell

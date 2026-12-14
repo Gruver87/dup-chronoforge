@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "chronoforge": {
+      "command": "chronoforge",
+      "args": ["mcp"]
+    },
+    "blackbox": {
+      "command": "uvx",
+      "args": ["--from", "dup-blackbox", "dup-blackbox-mcp"]
+    }
+  }
+}

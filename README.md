@@ -58,8 +58,10 @@ Rust accel: experimental crate only (`crates/chronoforge_core`) — **not** on t
 }
 ```
 
-Tools: `chronoforge_run`, `chronoforge_shrink_verify`, `chronoforge_verify_bundle`, `chronoforge_doctor`, `chronoforge_honesty`.  
-Self-test: `chronoforge mcp --selftest`. Details: [`docs/MCP.md`](docs/MCP.md). Glama listing notes: [`docs/GLAMA.md`](docs/GLAMA.md). Badges ≠ PASS.
+Tools: `run`, `shrink_verify`, `verify_bundle`, `doctor`, `honesty`, `honesty_ledger`, `version`, **`repro`** (fix-loop + `case_id`).  
+CLI also: `import-blackbox` (offline sibling provenance). Stuck? [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).  
+Self-test: `chronoforge mcp --selftest`. Details: [`docs/MCP.md`](docs/MCP.md).  
+BlackBox sibling (separate MCP): [`docs/BLACKBOX_BRIDGE.md`](docs/BLACKBOX_BRIDGE.md). Badges ≠ PASS.
 
 ## What it models (honesty)
 

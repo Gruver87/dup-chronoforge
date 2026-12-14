@@ -12,12 +12,14 @@
 | 30 | ENVELOPE_VIOLATION | Determinism/env guard (`doctor --determinism --strict`) |
 | 31 | REPLAY_DRIFT | Trace/fingerprint drift on replay |
 | 40 | ENGINE_ERROR | Reserved |
+| 42 | BUDGET_EXHAUSTED | `explore` budget ended without verified bug — **not PASS** |
 | 50 | POLICY_EGRESS | Egress blocked |
 | 60 | USAGE_CONFIG | Bad flags (e.g. hybrid without allowlist) |
 | 70 | BUNDLE_TAMPERED | `verify-bundle` mismatch |
 | 71 | SHRINK_NOT_REPRODUCIBLE | `shrink --verify` failed re-exec |
 | 72 | BUNDLE_SCHEMA_UNSUPPORTED | Unknown `schema` / `schema_version` |
 | 73 | CASSETTE_INVALID | `cassette-validate` structure fail |
+| 74 | SCHEMA_MISMATCH | `cassette-validate --strict-schema` mismatch |
 
 `ready=false` always in JSON. Exit 0 ≠ PASS / ≠ soak.  
 MCP tools also return `exit_code` + `exit_name` in the JSON payload.

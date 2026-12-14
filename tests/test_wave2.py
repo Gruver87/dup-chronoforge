@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 
 from chronoforge.accel import backend_info, seed_mix
-from chronoforge.choices import ChoiceLog, choices_from_decisions, shrink_choice_log
+from chronoforge.choices import choices_from_decisions
 from chronoforge.egress import EgressDenied, EgressPolicy, NetMode, OfflineGuard
-from chronoforge.harness import check_run, run_inbox_agent, shrink_failing_inbox
+from chronoforge.harness import run_inbox_agent, shrink_failing_inbox
 from chronoforge.props import no_starvation, progress_or_quiescent
 from chronoforge.report_html import render_honesty_html, write_honesty_html
 

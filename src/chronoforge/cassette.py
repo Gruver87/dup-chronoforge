@@ -9,6 +9,10 @@ from typing import Any, Literal
 
 Mode = Literal["record", "replay", "strict"]
 
+CASSETTE_SCHEMA = "dup.chronoforge.cassette/1"
+CASSETTE_SCHEMA_VERSION = 1
+SUPPORTED_CASSETTE_SCHEMA_VERSIONS = frozenset({1})
+
 
 def canonical_key(payload: dict[str, Any]) -> str:
     """Stable hash key for a boundary request."""
@@ -43,7 +47,8 @@ class Cassette:
         dest = Path(path or self.path or "cassette.json")
         dest.parent.mkdir(parents=True, exist_ok=True)
         payload = {
-            "schema": "dup.chronoforge.cassette/1",
+            "schema": CASSETTE_SCHEMA,
+            "schema_version": CASSETTE_SCHEMA_VERSION,
             "entries": self._entries,
             "stats": self.stats(),
             "honesty": "Cassette is recorded bytes — not PASS / not soak.",
@@ -88,16 +93,36 @@ class Cassette:
         return out
 
 
-def validate_cassette_data(data: Any) -> list[str]:
+def validate_cassette_data(data: Any, *, strict_schema: bool = False) -> list[str]:
     """Structural validation — fail-closed. Not a coverage claim."""
     issues: list[str] = []
+    warnings: list[str] = []
     if not isinstance(data, dict):
         return ["root must be object"]
+    schema = data.get("schema")
+    if schema is not None and schema != CASSETTE_SCHEMA:
+        msg = f"schema mismatch: {schema}"
+        if strict_schema:
+            issues.append(msg)
+        else:
+            warnings.append(msg)
+    ver = data.get("schema_version", 1)
+    try:
+        ver_i = int(ver)
+    except (TypeError, ValueError):
+        ver_i = -1
+        issues.append(f"schema_version invalid: {ver}")
+    if ver_i not in SUPPORTED_CASSETTE_SCHEMA_VERSIONS:
+        msg = f"schema_version unsupported: {ver}"
+        if strict_schema:
+            issues.append(msg)
+        else:
+            warnings.append(msg)
     if "entries" not in data:
-        return ["missing entries"]
+        return issues + ["missing entries"]
     entries = data["entries"]
     if not isinstance(entries, dict):
-        return ["entries must be object"]
+        return issues + ["entries must be object"]
     for key, row in entries.items():
         if not isinstance(key, str) or len(key) < 8:
             issues.append(f"bad entry key: {key!r}")
@@ -109,18 +134,26 @@ def validate_cassette_data(data: Any) -> list[str]:
             issues.append(f"entry {key[:12]} missing kind/request/response")
         if "request" in row and not isinstance(row["request"], dict):
             issues.append(f"entry {key[:12]} request must be object")
+    # stash warnings on function attribute for callers that need them
+    validate_cassette_data.last_warnings = warnings  # type: ignore[attr-defined]
     return issues
 
 
-def validate_cassette_file(path: Path | str) -> dict[str, Any]:
+def validate_cassette_file(path: Path | str, *, strict_schema: bool = False) -> dict[str, Any]:
     p = Path(path)
     data = json.loads(p.read_text(encoding="utf-8"))
-    issues = validate_cassette_data(data)
+    issues = validate_cassette_data(data, strict_schema=strict_schema)
+    warnings = list(getattr(validate_cassette_data, "last_warnings", []) or [])
+    schema_ok = not any("schema" in i for i in issues)
     return {
         "ok": len(issues) == 0,
         "path": str(p),
         "issues": issues,
+        "warnings": warnings,
+        "schema_version": data.get("schema_version") if isinstance(data, dict) else None,
+        "strict_schema": strict_schema,
         "entries": len(data.get("entries") or {}) if isinstance(data, dict) else 0,
         "ready": False,
         "honesty": "validate ok = structure only — not PASS.",
+        "schema_ok": schema_ok,
     }

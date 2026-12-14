@@ -56,7 +56,10 @@ def init_dir(path: Path | str, *, force: bool = False, backup: bool = True) -> d
             skipped.append(name)
             continue
         if dest.exists() and force and backup:
-            bak = dest.with_suffix(dest.suffix + ".bak")
+            from datetime import datetime, timezone
+
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            bak = dest.with_name(f"{dest.name}.{stamp}.bak")
             bak.write_text(dest.read_text(encoding="utf-8"), encoding="utf-8")
             backed_up.append(bak.name)
         dest.write_text(body, encoding="utf-8")

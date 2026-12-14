@@ -157,11 +157,21 @@ def cmd_run(args: argparse.Namespace) -> int:
         chaos=chaos,
         buggy_double_send=bool(args.buggy),
     )
+    from chronoforge.cases import register_case
+
+    rec = register_case(
+        seed=args.seed,
+        buggy=bool(args.buggy),
+        trace_hash=result.get("trace_hash"),
+        out=str(out_dir),
+    )
     payload = {
         "trace_hash": result["trace_hash"],
         "check": check,
         "out": str(out_dir),
         "net": policy.mode.value,
+        "case_id": rec["case_id"],
+        "egress": {"mode": policy.mode.value},
         "ready": False,
     }
     if args.explain:
@@ -331,37 +341,68 @@ def cmd_verify_bundle(args: argparse.Namespace) -> int:
     return XC.NO_COUNTEREXAMPLE
 
 
+def cmd_import_blackbox(args: argparse.Namespace) -> int:
+    from chronoforge.blackbox_import import import_blackbox
+
+    payload = import_blackbox(
+        artifact=args.artifact,
+        ref=args.ref,
+        out=args.out,
+        commit=bool(args.commit),
+    )
+    _emit(args, payload)
+    return 0 if payload.get("ok") else XC.GENERIC_FAIL
+
+
 def cmd_repro(args: argparse.Namespace) -> int:
     """One-command replay from a bundle / run dir (ProofPack-class UX)."""
-    run_path = Path(args.path)
-    bundle = read_bundle(run_path)
-    seed = bundle.get("seed", 42)
-    buggy = bool(bundle.get("buggy_double_send"))
-    chaos = dict(bundle.get("chaos") or {})
-    result = run_inbox_agent(seed=seed, cassette=Cassette(mode="record"), chaos=chaos, buggy_double_send=buggy)
-    check = check_run(result, args.invariant)
-    same = result.get("trace_hash") == bundle.get("trace_hash")
-    payload = {
-        "same_trace_hash": same,
-        "expected": bundle.get("trace_hash"),
-        "got": result.get("trace_hash"),
-        "seed": seed,
-        "check": check,
-        "ready": False,
-        "honesty": "repro matches bytes under this envelope — not PASS.",
-    }
+    from chronoforge.cases import load_case, register_case
+    from chronoforge.repro import repro_bundle
+
+    path = args.path
+    case_id = getattr(args, "case_id", None)
+    if case_id and not path:
+        case = load_case(str(case_id))
+        path = case.get("out")
+        if not path:
+            raise SystemExit(f"case {case_id} has no out path")
+    if not path:
+        raise SystemExit("repro requires path or --case-id")
+    payload, code = repro_bundle(
+        path,
+        invariant_id=args.invariant,
+        emit_env=bool(getattr(args, "emit_env", False)),
+        dry_run=bool(getattr(args, "dry_run", False)),
+        repeat=int(getattr(args, "repeat", 1) or 1),
+    )
+    if not bool(getattr(args, "dry_run", False)):
+        rec = register_case(
+            seed=payload.get("seed"),
+            buggy=bool(payload.get("buggy_double_send")),
+            trace_hash=payload.get("got") or payload.get("expected"),
+            out=str(path),
+        )
+        payload["case_id"] = rec["case_id"]
+    elif case_id:
+        payload["case_id"] = case_id
     _emit(args, payload)
-    if not same:
-        return XC.REPLAY_DRIFT
-    return XC.NO_COUNTEREXAMPLE if check.get("ok") else XC.COUNTEREXAMPLE
+    return int(code)
 
 
 def cmd_cassette_validate(args: argparse.Namespace) -> int:
     from chronoforge.cassette import validate_cassette_file
 
-    report = validate_cassette_file(args.path)
+    report = validate_cassette_file(
+        args.path, strict_schema=bool(getattr(args, "strict_schema", False))
+    )
     _emit(args, report)
-    return XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.CASSETTE_INVALID
+    if report.get("warnings") and not report.get("ok"):
+        pass
+    if not report.get("ok"):
+        if any("schema" in i for i in (report.get("issues") or [])):
+            return XC.SCHEMA_MISMATCH
+        return XC.CASSETTE_INVALID
+    return XC.NO_COUNTEREXAMPLE
 
 
 def cmd_bundle(args: argparse.Namespace) -> int:
@@ -441,9 +482,13 @@ def cmd_explore(args: argparse.Namespace) -> int:
     else:
         out_report["failing"] = None
     print(json.dumps(out_report, indent=2, ensure_ascii=False))
+    if report.get("found_failure"):
+        return XC.COUNTEREXAMPLE if args.ci else XC.NO_COUNTEREXAMPLE
+    if report.get("budget_exhausted"):
+        return XC.BUDGET_EXHAUSTED
     if args.ci and args.buggy:
-        return 0 if report.get("found_failure") else 2
-    return 0
+        return XC.GENERIC_FAIL
+    return XC.NO_COUNTEREXAMPLE
 
 
 def cmd_honesty(args: argparse.Namespace) -> int:
@@ -575,13 +620,37 @@ def build_parser() -> argparse.ArgumentParser:
     vb.set_defaults(func=cmd_verify_bundle)
 
     repro = sub.add_parser("repro", help="one-command replay from bundle.json / run dir")
-    repro.add_argument("path", help="bundle.json or run directory")
+    repro.add_argument("path", nargs="?", default=None, help="bundle.json or run directory")
+    repro.add_argument("--case-id", default=None, help="resolve path from .chronoforge/cases/<id>.json")
     repro.add_argument("--invariant", default="no_double_send")
+    repro.add_argument("--emit-env", action="store_true", help="include python/platform/version snapshot")
+    repro.add_argument("--dry-run", action="store_true", help="plan only (no execution)")
+    repro.add_argument("--repeat", type=int, default=1, help="consecutive repros (1..5)")
     repro.add_argument("--format", default="json", choices=["json", "ndjson"])
     repro.set_defaults(func=cmd_repro)
 
+    ibb = sub.add_parser(
+        "import-blackbox",
+        help="offline BlackBox artifact → ChronoForge provenance (sibling; no MCP merge)",
+    )
+    ibb.add_argument("--artifact", default=None, help="local JSON/JSONL path")
+    ibb.add_argument("--ref", default=None, help="opaque blackbox_ref")
+    ibb.add_argument("--out", default=None, help="output directory under runs/")
+    ibb.add_argument(
+        "--commit",
+        action="store_true",
+        help="write files (default is dry-run)",
+    )
+    ibb.add_argument("--format", default="json", choices=["json", "ndjson"])
+    ibb.set_defaults(func=cmd_import_blackbox)
+
     cv = sub.add_parser("cassette-validate", help="structural cassette check (not PASS)")
     cv.add_argument("path")
+    cv.add_argument(
+        "--strict-schema",
+        action="store_true",
+        help="fail on schema / schema_version mismatch",
+    )
     cv.add_argument("--format", default="json", choices=["json", "ndjson"])
     cv.set_defaults(func=cmd_cassette_validate)
 

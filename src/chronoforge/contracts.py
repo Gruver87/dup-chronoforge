@@ -12,41 +12,91 @@ from chronoforge import exit_codes as XC
 
 READY = False
 
-GAPS: list[dict[str, str]] = [
+# since = first version where gap was acknowledged; fixed_in = None while open
+GAPS: list[dict[str, Any]] = [
     {
         "id": "hypervisor",
         "level": "high",
+        "since": "0.1.0",
+        "fixed_in": None,
         "summary": "No Antithesis/VOPR-class VM / full-system sim",
     },
     {
         "id": "disk_durability",
         "level": "high",
+        "since": "0.1.0",
+        "fixed_in": None,
         "summary": "Disk/fsync/torn-write faults not modeled",
     },
     {
         "id": "rust_accel",
         "level": "med",
+        "since": "0.1.2",
+        "fixed_in": None,
         "summary": "Rust crate is experimental skeleton — not on default path",
     },
     {
         "id": "unix_portable_tar",
         "level": "med",
+        "since": "0.1.6",
+        "fixed_in": None,
         "summary": "Linux/macOS portable binary tar not shipped — use pip/install.sh",
     },
     {
         "id": "replay_contract_v1",
         "level": "med",
+        "since": "0.1.7",
+        "fixed_in": None,
         "summary": "Cross-machine replay contract (libc/deps hash) is partial — fingerprint only",
     },
     {
         "id": "egress_ip_pin",
         "level": "med",
+        "since": "0.1.7",
+        "fixed_in": None,
         "summary": "Hybrid egress checks host allowlist; IP-at-connect pinning is LATER",
     },
     {
         "id": "macos_ci_queue",
         "level": "low",
+        "since": "0.1.7",
+        "fixed_in": None,
         "summary": "macOS GitHub runner often queues — CI gate is ubuntu+windows observation",
+    },
+    {
+        "id": "mcp_repro_fix_loop",
+        "level": "med",
+        "since": "0.1.8",
+        "fixed_in": "0.1.9",
+        "summary": "MCP chronoforge_repro for Cursor agents to recheck fixes (closed in 0.1.9)",
+    },
+    {
+        "id": "blackbox_import_cli",
+        "level": "low",
+        "since": "0.1.9",
+        "fixed_in": "0.1.10",
+        "summary": "BlackBox→bundle import CLI (offline dry-run/commit; no MCP merge)",
+    },
+    {
+        "id": "case_id_registry",
+        "level": "med",
+        "since": "0.1.9",
+        "fixed_in": "0.1.10",
+        "summary": "File case registry + case_id on run/repro (closed in 0.1.10)",
+    },
+    {
+        "id": "honesty_session_ledger",
+        "level": "med",
+        "since": "0.1.9",
+        "fixed_in": "0.1.10",
+        "summary": "Append-only JSONL honesty ledger + MCP chronoforge_honesty_ledger",
+    },
+    {
+        "id": "varied_env_envelope",
+        "level": "med",
+        "since": "0.1.10",
+        "fixed_in": None,
+        "summary": "Full varied_env repro matrix / hash-chain ledger — LATER",
     },
 ]
 
@@ -61,6 +111,7 @@ def honesty_payload() -> dict[str, Any]:
         "ready": READY,
         "version": __version__,
         "gaps": GAPS,
+        "open_gaps": [g for g in GAPS if g.get("fixed_in") is None],
         "exit_codes": {str(k): v for k, v in sorted(XC.TABLE.items())},
         "honesty": "ready=false always — gaps listed so agents do not invent PASS.",
     }

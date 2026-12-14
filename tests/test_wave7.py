@@ -26,8 +26,9 @@ class TestContracts(unittest.TestCase):
         self.assertTrue(GAPS)
         self.assertIn(str(BUNDLE_SCHEMA_UNSUPPORTED), honesty_payload()["exit_codes"])
 
-    def test_version(self) -> None:
-        self.assertEqual(__version__, "0.1.7")
+    def test_version_semver(self) -> None:
+        parts = __version__.split(".")
+        self.assertGreaterEqual(tuple(int(p) for p in parts), (0, 1, 7))
 
 
 class TestBundleSchema(unittest.TestCase):
@@ -76,8 +77,9 @@ class TestInitBackup(unittest.TestCase):
             init_dir(td)
             (Path(td) / "scenario.json").write_text('{"keep":true}\n', encoding="utf-8")
             info = init_dir(td, force=True, backup=True)
-            self.assertIn("scenario.json.bak", info["backed_up"])
-            self.assertTrue((Path(td) / "scenario.json.bak").exists())
+            self.assertTrue(info["backed_up"].endswith(".bak") or ".bak" in info["backed_up"])
+            baks = list(Path(td).glob("scenario.json.*.bak"))
+            self.assertTrue(baks)
 
 
 class TestShrinkVacuityField(unittest.TestCase):

@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.1.10 — 2026-12-15
+
+Wave10 **case_id + honesty ledger + import-blackbox** (DeepSeek + Qwen Max + principal):
+
+- File case registry (`.chronoforge/cases/`) — `case_id` on CLI/MCP `run`/`repro`
+- Honesty session JSONL ledger + MCP `chronoforge_honesty_ledger`
+- CLI `import-blackbox` (offline, dry-run default, `--commit`; no MCP merge)
+- Bundle `egress.mode=none` default; `emit_env` lists redacted secret-like *names*
+- Doctor `blackbox_bridge.bridge_contract_version`; TROUBLESHOOTING decision table
+- GAPS: `blackbox_import_cli` / `case_id_registry` / `honesty_session_ledger` closed
+
+Not PASS. Not soak. `ready=false`.
+
+## 0.1.9 — 2026-12-15
+
+Wave9 **MCP chronoforge_repro + BlackBox sibling** (DeepSeek + Qwen Max + principal):
+
+- MCP tool `chronoforge_repro` (path, emit_env, dry_run, repeat) for Cursor agent fix-loop
+- Shared `repro.py` for CLI + MCP; `blackbox_ref` without path → fail-closed
+- `docs/BLACKBOX_BRIDGE.md` + dual Cursor example — two MCPs, **no merge**
+- GAPS: `mcp_repro_fix_loop` closed; `blackbox_import_cli` open
+
+Not PASS. Not soak. `ready=false`.
+
+## 0.1.8 — 2026-12-15
+
+Wave8 **fail-closed DX contracts** (DeepSeek + Qwen Max + principal):
+
+- Explore `budget_exhausted` → exit 42 + JSON `event`
+- `cassette-validate --strict-schema` (exit 74); cassette `schema_version`
+- `repro --emit-env`; MCP `chronoforge_version` + unified error `{ok,code,message,hint}`
+- GAPS `since`/`fixed_in`; EXIT_CODES.md ↔ code sync test; version drift test
+- Beginner 5-minute path RU/EN; PURPOSE Non-goals; timestamped init `.bak`
+
+Not PASS. Not soak. `ready=false`.
+
 ## 0.1.7 — 2026-12-15
 
 Wave7 **honesty gates + repro** (DeepSeek + Qwen Max + principal):

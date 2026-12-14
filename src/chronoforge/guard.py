@@ -90,6 +90,11 @@ def doctor_determinism() -> dict[str, Any]:
             "unix_install_sh": "supported",
             "unix_portable_tar": "later",
         },
+        "blackbox_bridge": {
+            "bridge_contract_version": 1,
+            "merge_tools": False,
+            "docs": "docs/BLACKBOX_BRIDGE.md",
+        },
         "guard": g.report.as_dict(),
         "ready": False,
         "honesty": "Env snapshot for replay hygiene — not PASS / not soak.",

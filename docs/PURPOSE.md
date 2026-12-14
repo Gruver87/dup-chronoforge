@@ -34,6 +34,14 @@ fail-closed when bytes or fingerprints diverge. `ready` stays **false**.
 See the gaps table in [`PEERS.md`](PEERS.md) and machine field `gaps` from `chronoforge honesty --json`.  
 Examples: no hypervisor fidelity, no disk durability model, no *nix portable tar yet, no PASS/soak badge.
 
+## Non-goals (anti-goals)
+
+- PASS / soak / “production-ready” badges  
+- Silent cassette miss or silent schema drift  
+- Hypervisor / full-OS DST cosplay  
+- Mandatory external audit as a gate to use the tool  
+- Live unrestricted network from MCP  
+
 ## Anti-goals
 
 No PASS theatre. No soak claims. No silent cassette miss. No hypervisor cosplay.

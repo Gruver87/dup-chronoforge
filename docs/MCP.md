@@ -59,6 +59,22 @@ Example file: [`examples/cursor-mcp.json`](../examples/cursor-mcp.json).
 | `chronoforge_verify_bundle` | `verify-bundle` | fingerprint/schema only |
 | `chronoforge_doctor` | `doctor` | dual-run / env snapshot (+ platform) |
 | `chronoforge_honesty` | `honesty` | capabilities matrix |
+| `chronoforge_version` | `version` | package + schema versions |
+| `chronoforge_repro` | `repro` | **agent fix-loop** — recheck bundle after code edit (`case_id` optional) |
+| `chronoforge_honesty_ledger` | (sessions JSONL) | read honesty observation journal |
+
+Errors use `{ok:false, code, message, hint}` (+ `exit_code` / `exit_name`).
+
+## Cursor fix-loop
+
+1. `chronoforge_run` `{ "seed":"7", "buggy":true, "out":"runs/bug" }`  
+2. Edit the agent / SUT  
+3. `chronoforge_repro` `{ "path":"runs/bug", "emit_env":true, "repeat":2 }`  
+4. If `same_trace_hash` is still `true` and `check.ok` is `false` — bug still there  
+
+`dry_run:true` returns the plan (seed / expected hash) without executing.
+
+**BlackBox:** separate MCP — [`BLACKBOX_BRIDGE.md`](BLACKBOX_BRIDGE.md). Never merge tool lists.
 
 ## Self-test (no Cursor)
 

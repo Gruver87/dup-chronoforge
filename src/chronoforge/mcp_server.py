@@ -54,6 +54,10 @@ _TOOLS: list[dict[str, Any]] = [
                     "default": "local",
                     "description": "hybrid/live egress not available via MCP in 0.1.5",
                 },
+                "session_id": {
+                    "type": "string",
+                    "description": "Optional honesty ledger session id",
+                },
             },
         },
     },
@@ -127,6 +131,80 @@ _TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "chronoforge_version",
+        "description": "Package / protocol / cassette+bundle schema versions. ready=false.",
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {},
+        },
+    },
+    {
+        "name": "chronoforge_repro",
+        "description": (
+            "Re-run a saved bundle/run dir after a code fix (Cursor agent fix-loop). "
+            "same_trace_hash=true usually means the bug still reproduces. ready=false. Not PASS. "
+            "dup-blackbox is a sibling MCP — do not expect its tools here."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "bundle.json or run directory (no ..); optional if case_id set",
+                },
+                "invariant": {"type": "string", "default": "no_double_send"},
+                "emit_env": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Include python/platform/version snapshot",
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Plan only: seed/expected hash, no execution",
+                },
+                "repeat": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "default": 1,
+                    "description": "Consecutive repros; stable=true only if all hashes match",
+                },
+                "blackbox_ref": {
+                    "type": "string",
+                    "description": (
+                        "Optional opaque ref from dup-blackbox. ChronoForge does NOT call "
+                        "BlackBox tools — resolve to a bundle path yourself (see docs/BLACKBOX_BRIDGE.md)."
+                    ),
+                },
+                "case_id": {
+                    "type": "string",
+                    "description": "Optional registered case_id; resolves path from .chronoforge/cases/",
+                },
+                "session_id": {
+                    "type": "string",
+                    "description": "Optional honesty ledger session id to append an observation",
+                },
+            },
+        },
+    },
+    {
+        "name": "chronoforge_honesty_ledger",
+        "description": (
+            "Read honesty session JSONL ledger (observation journal). ready=false. Not PASS / not audit."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["session_id"],
+            "properties": {
+                "session_id": {"type": "string"},
+            },
+        },
+    },
 ]
 
 
@@ -153,10 +231,24 @@ def _ok(payload: dict[str, Any], *, exit_code: int | None = None) -> dict[str, A
     return {"content": [{"type": "text", "text": text}], "isError": False}
 
 
-def _err(message: str, *, exit_code: int = 2) -> dict[str, Any]:
-    return _ok({"ok": False, "error": message, "ready": False}, exit_code=exit_code) | {
-        "isError": True
+def _err(
+    message: str,
+    *,
+    exit_code: int = 2,
+    code: str | None = None,
+    hint: str | None = None,
+) -> dict[str, Any]:
+    from chronoforge.contracts import exit_name
+
+    payload = {
+        "ok": False,
+        "code": code or exit_name(exit_code),
+        "message": message,
+        "hint": hint or "See docs/EXIT_CODES.md · ready=false always",
+        "error": message,
+        "ready": False,
     }
+    return _ok(payload, exit_code=exit_code) | {"isError": True}
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -174,6 +266,100 @@ def _save_trace(result: dict[str, Any], out_dir: Path) -> None:
 
 
 def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name == "chronoforge_version":
+        from chronoforge.bundle import BUNDLE_SCHEMA, BUNDLE_SCHEMA_VERSION
+        from chronoforge.cassette import CASSETTE_SCHEMA, CASSETTE_SCHEMA_VERSION
+
+        return _ok(
+            {
+                "ok": True,
+                "tool": name,
+                "version": __version__,
+                "protocol": PROTOCOL,
+                "bundle_schema": BUNDLE_SCHEMA,
+                "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
+                "cassette_schema": CASSETTE_SCHEMA,
+                "cassette_schema_version": CASSETTE_SCHEMA_VERSION,
+                "tools": [t["name"] for t in _TOOLS],
+                "mcp_tools_include_repro": True,
+            }
+        )
+
+    if name == "chronoforge_honesty_ledger":
+        from chronoforge.ledger import read_ledger
+
+        sid = str(args.get("session_id") or "").strip()
+        if not sid:
+            return _err("session_id required", exit_code=60, code="USAGE_CONFIG")
+        return _ok({"ok": True, "tool": name, **read_ledger(sid)})
+
+    if name == "chronoforge_repro":
+        from chronoforge.cases import load_case, register_case
+        from chronoforge.ledger import append_event
+        from chronoforge.repro import repro_bundle
+
+        if args.get("blackbox_ref") and not args.get("path") and not args.get("case_id"):
+            return _err(
+                "blackbox_ref alone is not executable — resolve to a ChronoForge bundle path",
+                exit_code=60,
+                code="blackbox_ref_unresolved",
+                hint="See docs/BLACKBOX_BRIDGE.md — two MCPs, no merge; pass path= or case_id=",
+            )
+        raw = args.get("path")
+        case_id = str(args.get("case_id") or "").strip() or None
+        if case_id and not raw:
+            try:
+                case = load_case(case_id)
+            except (FileNotFoundError, ValueError) as exc:
+                return _err(str(exc), exit_code=2, code="case_unknown")
+            raw = case.get("out")
+            if not raw:
+                return _err(f"case {case_id} has no out path", exit_code=2, code="case_incomplete")
+        if not raw:
+            return _err("path or case_id required", exit_code=60, code="USAGE_CONFIG")
+        try:
+            path = _safe_path(str(raw), field="path")
+        except ValueError as exc:
+            return _err(str(exc), exit_code=60, code="path_rejected")
+        assert path is not None
+        if not path.exists():
+            return _err(f"path not found: {path}", exit_code=2, code="path_missing")
+        payload, code = repro_bundle(
+            path,
+            invariant_id=str(args.get("invariant") or "no_double_send"),
+            emit_env=bool(args.get("emit_env")),
+            dry_run=bool(args.get("dry_run")),
+            repeat=int(args.get("repeat") or 1),
+        )
+        payload["tool"] = name
+        payload["ok"] = True
+        if args.get("blackbox_ref"):
+            payload["blackbox_ref"] = str(args.get("blackbox_ref"))
+            payload["blackbox_note"] = "ref recorded only — ChronoForge did not call BlackBox"
+        if not bool(args.get("dry_run")):
+            rec = register_case(
+                seed=payload.get("seed"),
+                buggy=bool(payload.get("buggy_double_send")),
+                trace_hash=payload.get("got") or payload.get("expected"),
+                out=str(path),
+                blackbox_ref=str(args.get("blackbox_ref")) if args.get("blackbox_ref") else None,
+                blackbox_status="ref_only" if args.get("blackbox_ref") else "none",
+            )
+            payload["case_id"] = rec["case_id"]
+        elif case_id:
+            payload["case_id"] = case_id
+        sid = str(args.get("session_id") or "").strip()
+        if sid:
+            append_event(
+                sid,
+                tool=name,
+                claim="repro observation",
+                evidence_ref=payload.get("case_id") or str(path),
+                verdict="observed",
+            )
+            payload["session_id"] = sid
+        return _ok(payload, exit_code=code)
+
     if name == "chronoforge_honesty":
         from chronoforge.contracts import honesty_payload
 
@@ -248,6 +434,24 @@ def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
             buggy_double_send=buggy,
         )
         _write_json(out_dir / "check.json", check)
+        from chronoforge.cases import register_case
+        from chronoforge.ledger import append_event
+
+        rec = register_case(
+            seed=seed,
+            buggy=buggy,
+            trace_hash=result.get("trace_hash"),
+            out=str(out_dir),
+        )
+        sid = str(args.get("session_id") or "").strip()
+        if sid:
+            append_event(
+                sid,
+                tool=name,
+                claim="run observation",
+                evidence_ref=rec["case_id"],
+                verdict="observed",
+            )
         exit_code = NO_COUNTEREXAMPLE if check.get("ok") else COUNTEREXAMPLE
         return _ok(
             {
@@ -260,7 +464,10 @@ def _handle(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "check": check,
                 "out": str(out_dir),
                 "bundle": str(out_dir / "bundle.json"),
+                "case_id": rec["case_id"],
+                "session_id": sid or None,
                 "egress_used": False,
+                "egress": {"mode": "none"},
             }
         )
 

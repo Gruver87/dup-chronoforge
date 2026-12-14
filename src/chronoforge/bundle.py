@@ -45,6 +45,7 @@ def write_bundle(
         "summary": result.get("summary"),
         "faults": result.get("faults"),
         "cassette_stats": result.get("cassette_stats"),
+        "egress": {"mode": "none", "fingerprint": None},
         "ready": False,
         "ready_reason": "Bundle is an observed witness — not PASS / not soak.",
         "honesty": "Replay only proves matching bytes under matching fingerprint.",

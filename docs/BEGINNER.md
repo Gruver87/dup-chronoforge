@@ -40,6 +40,26 @@ chronoforge version
 # or: .\scripts\install_windows.ps1
 ```
 
+## Five-minute path (expected)
+
+```bash
+export PYTHONHASHSEED=0
+pip install -e .                 # or ./install.sh on Linux/mac
+chronoforge honesty --lang en    # ready=false is normal
+chronoforge doctor --seed 42     # same_trace_hash=true
+chronoforge run --seed 7 --buggy --out runs/fail
+chronoforge shrink --seed 7 --by send --verify --out runs/fail.min.json
+# expect exit 10 = COUNTEREXAMPLE_VERIFIED (bug found ≠ PASS)
+chronoforge verify-bundle runs/fail/bundle.json
+chronoforge repro runs/fail --emit-env
+# note case_id in JSON → chronoforge repro --case-id <id>
+chronoforge import-blackbox --artifact path/to/recording.jsonl   # dry-run
+chronoforge mcp --selftest
+# In Cursor after a code fix: MCP tool chronoforge_repro { "path": "runs/fail" }
+# BlackBox (optional sibling MCP): docs/BLACKBOX_BRIDGE.md — do not merge tools
+# Stuck? docs/TROUBLESHOOTING.md
+```
+
 ## Five commands
 
 ```bash
@@ -68,6 +88,7 @@ chronoforge explain runs/fail/bundle.json
 # 5) shrink + verify the witness
 chronoforge shrink --seed 7 --verify --out runs/fail.min.json
 chronoforge verify-bundle runs/fail/bundle.json
+chronoforge repro runs/fail --emit-env
 ```
 
 ## If doctor fails

@@ -57,13 +57,23 @@ def explore_seeds(
             if until_fail:
                 break
 
+    found = failing is not None
+    exhausted = (not found) and len(tried) >= steps
+    status = "violated" if found else ("incomplete" if exhausted else "ok")
     return {
         "base_seed": base_seed,
         "budget_steps": steps,
         "tried": len(tried),
         "trials": tried,
         "failing": failing,
-        "found_failure": failing is not None,
+        "found_failure": found,
+        "budget_exhausted": exhausted,
+        "status": status,
+        "event": (
+            {"event": "budget_exhausted", "steps": len(tried), "budget": steps}
+            if exhausted
+            else None
+        ),
         "ready": False,
         "honesty": "Exploration lists observed failures — not coverage / not PASS.",
     }
