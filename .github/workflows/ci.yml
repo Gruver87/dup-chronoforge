@@ -5,21 +5,19 @@ on:
     branches: [main, master]
   pull_request:
 
-# Full CLI smoke on ubuntu+windows; macOS runs unit tests + mcp --selftest.
-# macOS is advisory (queue/cancel flakes) — must not block green ship.
+# Hard gate: Linux + Windows only (macOS Actions queue/cancel noise).
 jobs:
   test:
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.12"]
         include:
           - os: ubuntu-latest
             python-version: "3.11"
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
