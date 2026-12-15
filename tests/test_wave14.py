@@ -160,7 +160,7 @@ class Wave14EvidenceTarTests(unittest.TestCase):
 
 class Wave14HonestyDocsTests(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(__version__, "0.1.16")
+        self.assertEqual(__version__, "0.1.17")
 
     def test_gap_table_lite(self) -> None:
         rows = {r["id"]: r for r in gap_status_rows()}

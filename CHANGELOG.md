@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.17 — 2026-12-15
+
+Target release: v0.1.17
+
+Docs ship so PyPI matches GitHub `main`:
+
+- README «5 багов»: plain language (живость / инъекция сбоя / инварианты / история вызовов) — no props/liveness/faults/chaos/DSG-G0 jargon on the product page
+- Copy-paste polish: `repro --emit-script`, `verify-bundle`, note on exit `10`
+- `examples/README.md` + `examples/histories/` for the five bug demos
+
+No runtime behavior change. Distribution bump only.
+
 ## 0.1.16 — 2026-12-15
 
 Product README refactor:

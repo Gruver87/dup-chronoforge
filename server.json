@@ -3,7 +3,7 @@
   "name": "io.github.Gruver87/dup-chronoforge",
   "title": "DUP ChronoForge",
   "description": "Deterministic simulator for AI agent bugs: run, shrink, verify-bundle, doctor, repro. DUP Labs.",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "repository": {
     "url": "https://github.com/Gruver87/dup-chronoforge",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "pypi",
       "identifier": "dup-chronoforge",
-      "version": "0.1.16",
+      "version": "0.1.17",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

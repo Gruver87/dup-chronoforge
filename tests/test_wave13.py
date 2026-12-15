@@ -67,7 +67,7 @@ class Wave13CoverageHonestyTests(unittest.TestCase):
         self.assertIn("gap_table", payload)
 
     def test_version(self) -> None:
-        self.assertEqual(__version__, "0.1.16")
+        self.assertEqual(__version__, "0.1.17")
 
 
 class Wave13QuickstartTests(unittest.TestCase):

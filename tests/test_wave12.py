@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestVersion(unittest.TestCase):
     def test_version_current(self) -> None:
-        self.assertEqual(__version__, "0.1.16")
+        self.assertEqual(__version__, "0.1.17")
 
 
 class TestFailureId(unittest.TestCase):
