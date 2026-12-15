@@ -4,6 +4,8 @@
 
 Target release: v0.1.17
 
+PyPI OIDC / Publish run: https://github.com/Gruver87/dup-chronoforge/actions/runs/49559025296
+
 Docs ship so PyPI matches GitHub `main`:
 
 - README «5 багов»: plain language (живость / инъекция сбоя / инварианты / история вызовов) — no props/liveness/faults/chaos/DSG-G0 jargon on the product page
