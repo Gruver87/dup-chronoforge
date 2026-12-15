@@ -1,0 +1,7 @@
+{
+  "model": "rw-register",
+  "ops": [
+    {"op": "write", "key": "k", "value": 1},
+    {"op": "read", "key": "k", "value": 2}
+  ]
+}

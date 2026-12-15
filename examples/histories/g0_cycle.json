@@ -1,0 +1,11 @@
+{
+  "model": "dsg-g0",
+  "ops": [
+    {"op": "cas", "txn_id": "T2", "key": "k2", "from": null, "to": "y", "ok": true},
+    {"op": "cas", "txn_id": "T1", "key": "k1", "from": null, "to": "a", "ok": true},
+    {"op": "cas", "txn_id": "T1", "key": "k2", "from": "y", "to": "b", "ok": true},
+    {"op": "cas", "txn_id": "T2", "key": "k1", "from": "a", "to": "x", "ok": true},
+    {"op": "read", "txn_id": "T1", "key": "k1", "value": "a"},
+    {"op": "read", "txn_id": "T2", "key": "k2", "value": "y"}
+  ]
+}

@@ -37,8 +37,11 @@ chronoforge doctor --determinism
 ```bash
 chronoforge run --seed 7 --buggy --out runs/fail --explain --format json
 chronoforge shrink --seed 7 --by send --verify --out runs/fail.min.json
-chronoforge repro runs/fail
+chronoforge repro runs/fail --emit-script
+chronoforge verify-bundle runs/fail/bundle.json
 ```
+
+Exit `10` на `run` / `shrink` / `repro` здесь ожидаем: найден контрпример (баг), не сбой CLI.
 
 ### 2. Зацикливание на вызове инструмента
 
@@ -129,6 +132,7 @@ jobs:
 
 ## Документация
 
+- [`examples/README.md`](examples/README.md) — 5 багов, копипаст-команды
 - [`docs/QUICKSTART.md`](docs/QUICKSTART.md) — быстрый старт
 - [`docs/CASSETTE.md`](docs/CASSETTE.md) — cassette
 - [`docs/CI.md`](docs/CI.md) — repro в CI
