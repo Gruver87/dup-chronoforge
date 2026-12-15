@@ -5,7 +5,7 @@
 | version | `0.1.15` |
 | deliberation | DeepSeek + Qwen Max (real APIs) + principal |
 | ready | `false` |
-| push | wait for «залей» |
+| push | `8a1d33a` · tag `v0.1.15` · CI `49428904314` · Publish `49429024815` |
 
 ## Closing this wave
 
