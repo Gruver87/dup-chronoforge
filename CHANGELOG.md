@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.16 — 2026-12-15
+
+Product README refactor:
+
+- README → product language for AI-agent developers (catch / shrink / repro)
+- MCP default surface = **5 tools** (`run`, `shrink_verify`, `verify_bundle`, `doctor`, `repro`)
+- Advanced CLI moved to `docs/ADVANCED_CLI.md`; limits → `docs/LIMITS.md`
+- Added `docs/CASSETTE.md`, `docs/CI.md`
+- Removed `docs/deliberation/` from the public tree (backed up outside the repo)
+
+Handlers for honesty/version/ledger/case_check remain in code; not listed in default MCP `tools/list`.
+
 ## 0.1.15 — 2026-12-15
 
 Wave15 **DSG-G0 + torn + failpoint DSL + secret scan + controls + glossary** (DeepSeek + Qwen Max + principal):
