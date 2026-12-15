@@ -388,7 +388,19 @@ def _normalize_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-_TOOLS: list[dict[str, Any]] = _normalize_tools(_TOOLS_RAW)
+# Full catalog kept for handlers / --profile full; default MCP surface = 5 product tools.
+_CORE_TOOL_NAMES: frozenset[str] = frozenset(
+    {
+        "chronoforge_run",
+        "chronoforge_shrink_verify",
+        "chronoforge_verify_bundle",
+        "chronoforge_doctor",
+        "chronoforge_repro",
+    }
+)
+_TOOLS_ALL: list[dict[str, Any]] = _normalize_tools(_TOOLS_RAW)
+_TOOLS: list[dict[str, Any]] = [t for t in _TOOLS_ALL if t["name"] in _CORE_TOOL_NAMES]
+_TOOLS_FULL: list[dict[str, Any]] = list(_TOOLS_ALL)
 
 
 def _safe_path(raw: str | None, *, field: str) -> Path | None:
@@ -825,10 +837,11 @@ def run_stdio() -> int:
 
 
 def selftest() -> int:
-    """initialize → tools/list → doctor + honesty without Cursor."""
+    """initialize → tools/list (5 core) → doctor without Cursor."""
     import io
     from contextlib import redirect_stdout
 
+    expected = set(_CORE_TOOL_NAMES)
     lines = [
         json.dumps(
             {
@@ -848,14 +861,6 @@ def selftest() -> int:
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
-                "params": {"name": "chronoforge_honesty", "arguments": {"lang": "en"}},
-            }
-        ),
-        json.dumps(
-            {
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": "tools/call",
                 "params": {
                     "name": "chronoforge_doctor",
                     "arguments": {"seed": "42", "determinism": True},
@@ -868,17 +873,16 @@ def selftest() -> int:
         for line in lines:
             handle_message(json.loads(line))
     out_lines = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
-    if len(out_lines) < 4:
-        print("selftest: expected >=4 replies", file=sys.stderr)
+    if len(out_lines) < 3:
+        print("selftest: expected >=3 replies", file=sys.stderr)
         return 1
     tools = json.loads(out_lines[1])["result"]["tools"]
     names = {t["name"] for t in tools}
-    expected = {t["name"] for t in _TOOLS}
     if names != expected:
-        print(f"selftest: tool mismatch {names}", file=sys.stderr)
+        print(f"selftest: tool mismatch {names} != {expected}", file=sys.stderr)
         return 1
-    honesty = json.loads(out_lines[2])["result"]
-    text = honesty["content"][0]["text"]
+    doctor = json.loads(out_lines[2])["result"]
+    text = doctor["content"][0]["text"]
     payload = json.loads(text)
     if payload.get("ready") is not False:
         print("selftest: ready must be false", file=sys.stderr)
@@ -903,7 +907,7 @@ def selftest() -> int:
         if vbody.get("ready") is not False:
             print("selftest: verify ready must be false", file=sys.stderr)
             return 1
-    print("chronoforge mcp --selftest OK (ready=false)", file=sys.stderr)
+    print(f"chronoforge mcp --selftest OK ({len(expected)} tools)", file=sys.stderr)
     return 0
 
 

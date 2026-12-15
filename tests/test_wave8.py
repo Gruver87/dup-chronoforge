@@ -51,7 +51,10 @@ class TestCassetteStrict(unittest.TestCase):
 
 class TestMcpVersionAndErrors(unittest.TestCase):
     def test_version_tool(self) -> None:
-        self.assertIn("chronoforge_version", {t["name"] for t in _TOOLS})
+        from chronoforge.mcp_server import _TOOLS_FULL
+
+        self.assertIn("chronoforge_version", {t["name"] for t in _TOOLS_FULL})
+        self.assertNotIn("chronoforge_version", {t["name"] for t in _TOOLS})
         body = __import__("json").loads(_handle("chronoforge_version", {})["content"][0]["text"])
         self.assertEqual(body["version"], __version__)
         self.assertIs(body["ready"], False)

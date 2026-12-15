@@ -50,18 +50,17 @@ GUI apps often **do not** inherit shell `PATH` — prefer the absolute `.venv/bi
 
 Example file: [`examples/cursor-mcp.json`](../examples/cursor-mcp.json).
 
-## Tools
+## Tools (default surface — 5)
 
 | Tool | Maps to | Notes |
 |------|---------|--------|
 | `chronoforge_run` | `run` | default `net=local`; no hybrid/live via MCP |
-| `chronoforge_shrink_verify` | `shrink --verify` | `verified` ≠ PASS |
-| `chronoforge_verify_bundle` | `verify-bundle` | fingerprint/schema only |
-| `chronoforge_doctor` | `doctor` | dual-run / env snapshot (+ platform) |
-| `chronoforge_honesty` | `honesty` | capabilities matrix |
-| `chronoforge_version` | `version` | package + schema versions |
-| `chronoforge_repro` | `repro` | **agent fix-loop** — recheck bundle after code edit (`case_id` optional) |
-| `chronoforge_honesty_ledger` | (sessions JSONL) | read honesty observation journal |
+| `chronoforge_shrink_verify` | `shrink --verify` | minimize failing scenario |
+| `chronoforge_verify_bundle` | `verify-bundle` | fingerprint/schema check |
+| `chronoforge_doctor` | `doctor` | dual-run / env snapshot |
+| `chronoforge_repro` | `repro` | **agent fix-loop** — recheck bundle after code edit |
+
+CLI still has honesty / glossary / history-check / etc. — see [`ADVANCED_CLI.md`](ADVANCED_CLI.md).
 
 Errors use `{ok:false, code, message, hint}` (+ `exit_code` / `exit_name`).
 

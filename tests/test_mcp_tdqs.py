@@ -1,10 +1,10 @@
-"""TDQS hygiene — Glama scores tools/list quality, not runtime PASS."""
+"""TDQS hygiene — Glama scores tools/list quality for the 5 product MCP tools."""
 
 from __future__ import annotations
 
 import unittest
 
-from chronoforge.mcp_server import _TOOLS
+from chronoforge.mcp_server import _CORE_TOOL_NAMES, _TOOLS, _TOOLS_FULL
 
 _ANNOTATION_KEYS = {
     "readOnlyHint",
@@ -16,22 +16,13 @@ _ANNOTATION_KEYS = {
 
 
 class TestMcpTdqs(unittest.TestCase):
-    def test_every_tool_has_tdqs_fields(self) -> None:
-        self.assertGreaterEqual(len(_TOOLS), 9)
-        names = {t["name"] for t in _TOOLS}
-        for expected in (
-            "chronoforge_run",
-            "chronoforge_shrink_verify",
-            "chronoforge_verify_bundle",
-            "chronoforge_doctor",
-            "chronoforge_honesty",
-            "chronoforge_version",
-            "chronoforge_repro",
-            "chronoforge_honesty_ledger",
-            "chronoforge_case_check",
-        ):
-            self.assertIn(expected, names)
+    def test_default_surface_is_five(self) -> None:
+        self.assertEqual(len(_TOOLS), 5)
+        self.assertEqual({t["name"] for t in _TOOLS}, set(_CORE_TOOL_NAMES))
+        # Full catalog still exists for handlers / advanced profile
+        self.assertGreaterEqual(len(_TOOLS_FULL), 5)
 
+    def test_every_core_tool_has_tdqs_fields(self) -> None:
         for tool in _TOOLS:
             name = tool["name"]
             self.assertTrue(tool.get("title"), name)
