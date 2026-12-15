@@ -40,7 +40,7 @@ chronoforge console --out docs/honesty.html --lang en
 chronoforge console --out docs/honesty-ru.html --lang ru
 ```
 
-Подробнее: [`docs/CONSOLE.md`](docs/CONSOLE.md). `ready=false` всегда.
+Подробнее: [`docs/CONSOLE.md`](docs/CONSOLE.md).
 
 ## Быстрый старт (5 минут)
 
