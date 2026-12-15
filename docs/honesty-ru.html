@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"/>
+<title>ChronoForge честность — не PASS</title>
+<style>
+body{font-family:Segoe UI,system-ui,sans-serif;background:#0e141b;color:#e7eef6;margin:2rem;}
+.banner{background:#3a3218;border:1px solid #6b5a22;color:#f5e6b8;padding:0.8rem 1rem;border-radius:10px;}
+table{border-collapse:collapse;width:100%;margin-top:1rem;font-size:0.9rem;}
+th,td{border-bottom:1px solid #2c3a4a;padding:0.45rem 0.5rem;text-align:left;vertical-align:top;}
+.muted{color:#8b9bb0;}
+</style></head><body>
+<div class="banner"><b>DUP ChronoForge v0.1.17</b> — матрица честности. ready=false. Совпадение trace_hash ≠ PASS / ≠ soak / ≠ audited.</div>
+<p class="muted">Офлайн single-file отчёт. Без внешних URL. Backend: python.</p>
+<table>
+<thead><tr><th>Слой</th><th>Моделируем</th><th>Не моделируем</th></tr></thead>
+<tbody><tr><td>виртуальное время</td><td>да — VirtualClock</td><td>wall-clock, NTP, sleep хоста</td></tr><tr><td>планировщик</td><td>да — seeded cooperative tasks</td><td>OS threads, реальный preemption, multi-process races</td></tr><tr><td>LLM / tools</td><td>да — cassettes record/replay/strict</td><td>живой провайдер без записи</td></tr><tr><td>сеть</td><td>sim mailbox + partition; hybrid egress deny-by-default + allowlist + cassette</td><td>открытые сокеты, open redirect, fidelity CDN</td></tr><tr><td>диск / FS</td><td>нет (отложено)</td><td>порядок fsync, corruption, partial writes, durability</td></tr><tr><td>crash_restart</td><td>только решение о crash</td><td>restart-with-identity, durable recovery, SimFS</td></tr><tr><td>rust accel</td><td>экспериментальный skeleton — не в default path</td><td>обязательный native wheel; нет py/rust parity gate</td></tr><tr><td>vacuity</td><td>ledger на check_run + --strict</td><td>формальное покрытие всех antecedents</td></tr><tr><td>hypervisor</td><td>нет</td><td>Antithesis/OpenThesis-class VM determinism</td></tr><tr><td>security posture</td><td>никогда не заявляется</td><td>PASS / soak / audited / production-ready</td></tr></tbody>
+</table>
+<p class="muted">Hybrid net: по умолчанию <code>local</code> (egress запрещён). Opt-in <code>hybrid</code> + allowlist + cassette. Rust accel: optional skeleton в <code>crates/chronoforge_core</code> — Python эталон.</p>
+</body></html>

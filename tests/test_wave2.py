@@ -102,9 +102,15 @@ class TestAccelHtml(unittest.TestCase):
         self.assertIn("ready=false", html)
         self.assertNotIn("http://", html)
         self.assertNotIn("https://", html)
+        html_ru = render_honesty_html(lang="ru")
+        self.assertIn("ready=false", html_ru)
+        self.assertIn("матрица честности", html_ru)
+        self.assertNotIn("http://", html_ru)
         with tempfile.TemporaryDirectory() as td:
             path = write_honesty_html(Path(td) / "honesty.html")
             self.assertTrue(path.exists())
+            path_ru = write_honesty_html(Path(td) / "honesty-ru.html", lang="ru")
+            self.assertTrue(path_ru.exists())
 
 
 if __name__ == "__main__":

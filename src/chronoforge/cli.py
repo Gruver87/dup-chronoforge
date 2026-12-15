@@ -319,8 +319,9 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_console(args: argparse.Namespace) -> int:
-    path = write_honesty_html(args.out)
-    _emit(args, {"html": str(path), "ready": False})
+    lang = str(getattr(args, "lang", "en") or "en")
+    path = write_honesty_html(args.out, lang=lang)
+    _emit(args, {"html": str(path), "lang": lang, "ready": False})
     return XC.NO_COUNTEREXAMPLE
 
 
@@ -1016,6 +1017,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     con = sub.add_parser("console", help="write offline honesty.html")
     con.add_argument("--out", default="docs/honesty.html")
+    con.add_argument("--lang", default="en", choices=["en", "ru"])
     con.add_argument("--format", default="json", choices=["json", "ndjson"])
     con.set_defaults(func=cmd_console)
 

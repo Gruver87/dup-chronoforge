@@ -23,6 +23,19 @@ pip install dup-chronoforge
 export PYTHONHASHSEED=0   # PowerShell: $env:PYTHONHASHSEED=0
 ```
 
+## Honesty Console (offline)
+
+| Русский | English |
+|---------|---------|
+| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
+
+```bash
+chronoforge console --out docs/honesty.html --lang en
+chronoforge console --out docs/honesty-ru.html --lang ru
+```
+
+Подробнее: [`docs/CONSOLE.md`](docs/CONSOLE.md). `ready=false` всегда.
+
 ## Быстрый старт (5 минут)
 
 ```bash
@@ -120,6 +133,7 @@ jobs:
 | `chronoforge doctor` | Проверить детерминизм |
 | `chronoforge repro` | Повторить сохранённый прогон |
 | `chronoforge mcp` | MCP-сервер |
+| `chronoforge console` | Offline honesty.html (EN/RU) |
 
 Остальные команды — в [`docs/ADVANCED_CLI.md`](docs/ADVANCED_CLI.md).
 
