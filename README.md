@@ -106,6 +106,8 @@ jobs:
 
 5 инструментов: `run`, `shrink_verify`, `verify_bundle`, `doctor`, `repro`.
 
+`chronoforge mcp --selftest` и JSON с `"ready": false` — ожидаемо (не «сломанный продукт»).
+
 ## Ключевые CLI-команды
 
 | Команда | Что делает |
