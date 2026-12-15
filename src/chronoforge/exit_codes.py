@@ -25,6 +25,9 @@ PLAN_ONLY = 45
 HISTORY_ANOMALY = 46
 FORK_INVALID = 47
 CAP_EXCEEDED = 48
+HISTORY_UNKNOWN = 49
+SECRET_HIT = 55
+CONTROL_FAIL = 56
 SCHEMA_MISMATCH = 74
 
 TABLE: dict[int, str] = {
@@ -50,5 +53,8 @@ TABLE: dict[int, str] = {
     HISTORY_ANOMALY: "HISTORY_ANOMALY (history-check named anomaly / vacuous — not PASS)",
     FORK_INVALID: "FORK_INVALID (fork --at out of range / incompatible prefix)",
     CAP_EXCEEDED: "CAP_EXCEEDED (fork/multiverse cap lite — not PASS)",
+    HISTORY_UNKNOWN: "HISTORY_UNKNOWN (dsg/elle cannot decide — not ok, not PASS)",
+    SECRET_HIT: "SECRET_HIT (evidence/artifact secret scan — pack blocked)",
+    CONTROL_FAIL: "CONTROL_FAIL (positive control did not fire / detector blind)",
     SCHEMA_MISMATCH: "SCHEMA_MISMATCH (cassette/bundle schema_version)",
 }

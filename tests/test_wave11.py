@@ -121,9 +121,10 @@ class TestGaps(unittest.TestCase):
         self.assertEqual(by_id["replay_contract_v1"]["fixed_in"], "0.1.11")
         self.assertEqual(by_id["case_pins"]["fixed_in"], "0.1.11")
         self.assertEqual(by_id["failpoints_buggify"]["fixed_in"], "0.1.11")
-        # elle/fork lite closed in 0.1.12; full models remain open
+        # elle lite closed in 0.1.12; cas-register lite landed in 0.1.14 (DSG still LATER)
         self.assertEqual(by_id["elle_history_checker"]["fixed_in"], "0.1.12")
-        self.assertIsNone(by_id["elle_full_models"]["fixed_in"])
+        self.assertEqual(by_id["elle_full_models"]["fixed_in"], "0.1.15")
+        self.assertEqual(by_id["elle_full_models"].get("status"), "lite")
 
 
 if __name__ == "__main__":

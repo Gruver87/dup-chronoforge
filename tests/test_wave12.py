@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestVersion(unittest.TestCase):
     def test_version_current(self) -> None:
-        self.assertEqual(__version__, "0.1.13")
+        self.assertEqual(__version__, "0.1.15")
 
 
 class TestFailureId(unittest.TestCase):
@@ -134,7 +134,8 @@ class TestGaps(unittest.TestCase):
         self.assertEqual(by_id["cassette_key_redaction"]["fixed_in"], "0.1.12")
         self.assertEqual(by_id["elle_history_checker"]["fixed_in"], "0.1.12")
         self.assertEqual(by_id["fork_multiverse"]["fixed_in"], "0.1.12")
-        self.assertIsNone(by_id["elle_full_models"]["fixed_in"])
+        self.assertEqual(by_id["elle_full_models"]["fixed_in"], "0.1.15")
+        self.assertEqual(by_id["elle_full_models"].get("status"), "lite")
 
 
 if __name__ == "__main__":

@@ -186,3 +186,97 @@ def parse_net_mode(raw: str | None) -> NetMode:
         return NetMode(raw.lower())
     except ValueError as exc:
         raise SystemExit(f"bad --net={raw}; use local|hybrid|replay") from exc
+
+
+def resolve_host_ips(host: str) -> list[str]:
+    """Best-effort DNS resolve for IP-at-connect pin lite (not a sandbox)."""
+    infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    ips: list[str] = []
+    for info in infos:
+        addr = info[4][0]
+        if addr not in ips:
+            ips.append(addr)
+    return ips
+
+
+def pin_host(
+    host: str,
+    *,
+    pinned: dict[str, list[str]] | None = None,
+    resolve: bool = True,
+) -> dict[str, Any]:
+    """Record or compare resolved IPs for a host.
+
+    When ``pinned`` contains host → require equality with current resolve.
+    When absent and resolve=True → return new pin map entry.
+    """
+    h = host.lower().strip(".")
+    if _host_blocked_literal(h):
+        raise EgressDenied("ssrf", host=h)
+    current = resolve_host_ips(h) if resolve else []
+    # refuse private/link-local resolved targets (SSRF)
+    for ip in current:
+        if _host_blocked_literal(ip):
+            raise EgressDenied("ssrf_resolved", host=ip)
+    store = dict(pinned or {})
+    if h in store:
+        expected = list(store[h])
+        if sorted(expected) != sorted(current):
+            return {
+                "ok": False,
+                "code": "ip_pin_drift",
+                "host": h,
+                "expected_ips": expected,
+                "actual_ips": current,
+                "ready": False,
+                "honesty": (
+                    "IP-at-connect pin drift (DNS rebinding class) — observation only, "
+                    "not sandbox containment, not PASS."
+                ),
+                "enforcement_scope": "sim_transport+pin_compare, not a sandbox",
+            }
+        return {
+            "ok": True,
+            "host": h,
+            "ips": current,
+            "ready": False,
+            "honesty": "IP pin matched — not TLS/SPKI pin, not PASS.",
+        }
+    store[h] = current
+    return {
+        "ok": True,
+        "host": h,
+        "ips": current,
+        "pin_map": store,
+        "ready": False,
+        "honesty": "New IP pin recorded — lite resolve only, not PASS.",
+        "not_claimed": ["tls_spki_pin", "network_namespace", "subprocess_containment"],
+    }
+
+
+def compare_pin_maps(
+    expected: dict[str, list[str]],
+    actual: dict[str, list[str]],
+) -> dict[str, Any]:
+    """Offline pin compare (no DNS) — for cassettes / unit tests."""
+    drifts: list[dict[str, Any]] = []
+    for host, exp_ips in sorted(expected.items()):
+        got = list(actual.get(host) or [])
+        if sorted(exp_ips) != sorted(got):
+            drifts.append(
+                {
+                    "host": host,
+                    "expected_ips": list(exp_ips),
+                    "actual_ips": got,
+                    "code": "ip_pin_drift",
+                }
+            )
+    return {
+        "ok": len(drifts) == 0,
+        "drifts": drifts,
+        "ready": False,
+        "honesty": (
+            "Pin-map compare only — not TLS/SPKI, not sandbox, not PASS."
+        ),
+        "enforcement_scope": "sim_transport+pin_compare, not a sandbox",
+    }

@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.15 — 2026-12-15
+
+Wave15 **DSG-G0 + torn + failpoint DSL + secret scan + controls + glossary** (DeepSeek + Qwen Max + principal):
+
+- `history-check --model dsg-g0` — txn ww-only G0 witness; single-op → `unknown` (exit 49)
+- `chronoforge controls` — positive G0 / negative / unknown must fire (exit 56 on blind)
+- `disk-sim --crash-mode torn` + fsync barrier (no torn after flush)
+- `failpoint-order` DSL lite (`before`/`after`/`once`/`nth`)
+- `evidence-pack` blocked by heuristic secret scan (exit 55)
+- `glossary` / `explain-exit` + FAQ/PURPOSE/GLOSSARY status legend
+- `scripts/smoke_clean_venv.py` local wheel smoke (CI job LATER)
+
+Not PASS. Not soak. `ready=false`. G0 lite ≠ Elle-full. torn ≠ bitflip. unknown ≠ ok.
+
+## 0.1.14 — 2026-12-15
+
+Wave14 **cas-register + disk-sim + egress IP pin + evidence tar + FAQ** (DeepSeek + Qwen Max + principal):
+
+- `history-check --model cas-register` (RYW + CAS ok/fail lite); coverage table updated
+- `chronoforge disk-sim` — in-process block device write/flush/`drop_pending`/reopen
+- `chronoforge egress-pin` — IP-at-connect resolve/compare (+ offline `--compare-only`)
+- `chronoforge evidence-pack` / `evidence-verify` — deterministic ustar of a run dir
+- `docs/FAQ.md` + PURPOSE micro-nuances 11–15; doctor `--determinism` tips → FAQ
+- GAPS: `elle_full_models` / `disk_durability` / `egress_ip_pin` / `unix_portable_tar` → **lite**; `beginner_faq` closed
+
+Not PASS. Not soak. `ready=false`. Sim durability ≠ real fsync. Evidence tar ≠ binary ship. IP pin ≠ TLS pin.
+
 ## 0.1.13 — 2026-12-15
 
 Wave13 **envelope + caps + beginner path** (DeepSeek + Qwen Max + principal):

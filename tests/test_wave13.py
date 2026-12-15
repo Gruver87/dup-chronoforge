@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +11,7 @@ from chronoforge import __version__
 from chronoforge.cli import main as cli_main
 from chronoforge.contracts import gap_status_rows, honesty_payload
 from chronoforge.envelope import capture_envelope, compare_envelopes, envelope_hash
-from chronoforge.exit_codes import CAP_EXCEEDED, NO_COUNTEREXAMPLE
+from chronoforge.exit_codes import NO_COUNTEREXAMPLE
 from chronoforge.fork import build_fork_plan
 from chronoforge.history_check import history_coverage
 from chronoforge.mcp_server import _TOOLS
@@ -55,7 +54,7 @@ class Wave13CoverageHonestyTests(unittest.TestCase):
     def test_history_coverage(self) -> None:
         cov = history_coverage()
         self.assertIn("list-append", cov["implemented_lite"])
-        self.assertIn("cas-register", cov["absent"])
+        self.assertIn("cas-register", cov["implemented_lite"])
         self.assertFalse(cov["ready"])
 
     def test_gap_table(self) -> None:
@@ -68,7 +67,7 @@ class Wave13CoverageHonestyTests(unittest.TestCase):
         self.assertIn("gap_table", payload)
 
     def test_version(self) -> None:
-        self.assertEqual(__version__, "0.1.13")
+        self.assertEqual(__version__, "0.1.15")
 
 
 class Wave13QuickstartTests(unittest.TestCase):

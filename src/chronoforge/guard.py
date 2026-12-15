@@ -100,6 +100,13 @@ def doctor_determinism() -> dict[str, Any]:
             "merge_tools": False,
             "docs": "docs/BLACKBOX_BRIDGE.md",
         },
+        "tips": [
+            "docs/FAQ.md — specialist + newcomer Q&A (ready stays false)",
+            "chronoforge glossary · chronoforge controls · chronoforge explain-exit 49",
+            "chronoforge history-coverage — Elle model table (dsg-g0 lite)",
+            "chronoforge honesty --json → gap_table open|lite|closed",
+        ],
+        "faq": "docs/FAQ.md",
         "guard": g.report.as_dict(),
         "ready": False,
         "honesty": (

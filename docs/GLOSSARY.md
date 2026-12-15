@@ -21,5 +21,18 @@
 | **drift** | Envelope mismatch on replay (`DRIFT_CODE/ENV/VERSION/TRACE/…`) |
 | **envelope** | seed + version + fingerprint + hashseed + net/cassette |
 | **verify (shrink)** | Re-exec mutant; failure signature must still hold |
+| **lite / absent / open / closed** | Gap statuses — see `chronoforge glossary` (lite ≠ pass) |
+| **ok / unknown / anomaly** | Verdicts — unknown never collapses to ok |
+| **G0** | Dirty-write cycle on ww-only graph (multi-op txn) |
+| **DSG** | Dependency Serialization Graph — we ship G0 ww lite only |
+| **torn** | Sector-prefix partial write before fsync in disk-sim |
+| **controls** | Fixtures that must fire detectors (`chronoforge controls`) |
+| **evidence-pack** | Deterministic run-dir tar + secret scan — not binary ship |
+
+```bash
+chronoforge glossary
+chronoforge glossary g0
+chronoforge explain-exit 49
+```
 
 RU: «зелёный» doctor = два прогона совпали. Это **не** PASS и **не** soak.

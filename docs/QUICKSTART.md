@@ -36,7 +36,7 @@ You should see `ready: false` everywhere. That is the contract — not a bug.
 
 ## Who this is for / not for
 
-See [`PURPOSE.md`](PURPOSE.md). Short version: local Python agent DST — not Antithesis, not Elle-full, not PASS.
+See [`PURPOSE.md`](PURPOSE.md) and [`FAQ.md`](FAQ.md). Short version: local Python agent DST — not Antithesis, not Elle-full, not PASS.
 
 ## Glama / Serverdex / PyPI
 

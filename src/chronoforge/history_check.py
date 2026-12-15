@@ -13,8 +13,17 @@ CHECKER_VERSION = 1
 HISTORY_COVERAGE: list[dict[str, Any]] = [
     {"model": "list-append", "status": "implemented_lite", "since": "0.1.12"},
     {"model": "rw-register", "status": "implemented_lite", "since": "0.1.12"},
-    {"model": "cas-register", "status": "absent", "since": "0.1.13"},
-    {"model": "dsg-ww-wr-rw", "status": "absent", "since": "0.1.13"},
+    {"model": "cas-register", "status": "implemented_lite", "since": "0.1.14"},
+    {
+        "model": "dsg-g0",
+        "status": "implemented_lite",
+        "since": "0.1.15",
+        "note": "ww-only G0; mixed rw cycles absent",
+    },
+    {"model": "dsg-ww-wr-rw", "status": "absent", "since": "0.1.13", "note": "full DSG LATER"},
+    {"model": "G1a", "status": "absent", "since": "0.1.15"},
+    {"model": "G1b", "status": "absent", "since": "0.1.15"},
+    {"model": "G-single", "status": "absent", "since": "0.1.15"},
     {"model": "realtime-edges", "status": "absent", "since": "0.1.13"},
     {"model": "predicate-range", "status": "absent", "since": "0.1.13"},
 ]
@@ -114,6 +123,85 @@ def check_rw_register(ops: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def check_cas_register(ops: list[dict[str, Any]]) -> dict[str, Any]:
+    """CAS-register lite: RYW + CAS success/fail against last written value.
+
+    Not DSG / G0 / serializability. Not Elle equivalence. Observation only.
+    """
+    anomalies: list[dict[str, Any]] = []
+    last: dict[str, Any] = {}
+    for i, op in enumerate(ops):
+        kind = op.get("op") or op.get("kind")
+        key = str(op.get("key", "default"))
+        if kind in ("write", "put", "set"):
+            last[key] = op.get("value")
+        elif kind in ("read", "get"):
+            if key in last and op.get("value") != last[key]:
+                anomalies.append(
+                    {
+                        "code": "G-ryw",
+                        "index": i,
+                        "key": key,
+                        "expected": last[key],
+                        "got": op.get("value"),
+                    }
+                )
+        elif kind in ("cas", "compare-and-swap", "compare_and_swap"):
+            expect = op.get("expect") if "expect" in op else op.get("from")
+            nxt = op.get("value") if "value" in op else op.get("to")
+            ok_flag = op.get("ok")
+            if ok_flag is None:
+                ok_flag = op.get("success")
+            cur = last.get(key)
+            if ok_flag is True:
+                if cur != expect:
+                    anomalies.append(
+                        {
+                            "code": "G-cas-false-ok",
+                            "index": i,
+                            "key": key,
+                            "expected_from": expect,
+                            "actual_from": cur,
+                        }
+                    )
+                else:
+                    last[key] = nxt
+            elif ok_flag is False:
+                if cur == expect:
+                    anomalies.append(
+                        {
+                            "code": "G-cas-false-fail",
+                            "index": i,
+                            "key": key,
+                            "from": expect,
+                            "actual_from": cur,
+                        }
+                    )
+            else:
+                # infer: if expect matches, treat as success
+                if cur == expect:
+                    last[key] = nxt
+                elif expect is not None and cur != expect and op.get("value") == nxt:
+                    # claimed write without matching from
+                    anomalies.append(
+                        {
+                            "code": "G-cas-unspecified",
+                            "index": i,
+                            "key": key,
+                            "message": "cas without ok/success flag and from mismatch",
+                        }
+                    )
+        else:
+            anomalies.append({"code": "unknown_op", "index": i, "op": kind})
+    return {
+        "model": "cas-register",
+        "anomalies": anomalies,
+        "ops": len(ops),
+        "vacuous": len(ops) < 2,
+        "not_claimed": ["dsg", "G0", "serializability", "elle_equivalence"],
+    }
+
+
 def check_history(path: Path | str, *, model: str | None = None) -> dict[str, Any]:
     data = _load(path)
     ops = list(data.get("ops") or data.get("history") or [])
@@ -122,6 +210,15 @@ def check_history(path: Path | str, *, model: str | None = None) -> dict[str, An
         body = check_list_append(ops)
     elif m in ("rw-register", "register"):
         body = check_rw_register(ops)
+    elif m in ("cas-register", "cas"):
+        body = check_cas_register(ops)
+    elif m in ("dsg-g0", "g0", "dsg"):
+        from chronoforge.dsg_lite import check_g0
+
+        report = check_g0(path)
+        report["checker_version"] = CHECKER_VERSION
+        report["model"] = "dsg-g0"
+        return report
     else:
         return {
             "ok": False,

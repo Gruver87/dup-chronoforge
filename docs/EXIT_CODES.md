@@ -18,7 +18,10 @@
 | 46 | HISTORY_ANOMALY | `history-check` named anomaly or unresolved model — **not PASS** |
 | 47 | FORK_INVALID | `fork --at` out of range / incompatible prefix |
 | 48 | CAP_EXCEEDED | fork/multiverse caps lite exceeded |
-| 50 | POLICY_EGRESS | Egress blocked |
+| 49 | HISTORY_UNKNOWN | dsg/elle cannot decide (e.g. single-op for G0) — **not ok**, not PASS |
+| 50 | POLICY_EGRESS | Egress blocked / IP pin drift |
+| 55 | SECRET_HIT | evidence-pack secret scan hit — pack blocked |
+| 56 | CONTROL_FAIL | `controls` positive did not fire — detector blind |
 | 60 | USAGE_CONFIG | Bad flags (e.g. hybrid without allowlist) |
 | 70 | BUNDLE_TAMPERED | `verify-bundle` mismatch |
 | 71 | SHRINK_NOT_REPRODUCIBLE | `shrink --verify` failed re-exec |

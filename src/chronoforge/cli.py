@@ -427,12 +427,65 @@ def cmd_history_check(args: argparse.Namespace) -> int:
     report = check_history(args.path, model=getattr(args, "model", None))
     if report.get("code") == "unsupported_model":
         code = XC.USAGE_CONFIG
+    elif report.get("verdict") == "unknown":
+        code = XC.HISTORY_UNKNOWN
+    elif report.get("verdict") == "anomaly" or (
+        report.get("anomalies") and not report.get("ok")
+    ):
+        code = XC.HISTORY_ANOMALY
     elif report.get("vacuous") and not report.get("anomalies"):
         code = XC.VACUOUS
     elif report.get("ok"):
         code = XC.NO_COUNTEREXAMPLE
     else:
         code = XC.HISTORY_ANOMALY
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_controls(args: argparse.Namespace) -> int:
+    from chronoforge.controls import run_controls
+
+    report = run_controls()
+    code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.CONTROL_FAIL
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_glossary(args: argparse.Namespace) -> int:
+    from chronoforge.glossary import lookup
+
+    report = lookup(getattr(args, "term", None) or "")
+    code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.USAGE_CONFIG
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_explain_code(args: argparse.Namespace) -> int:
+    from chronoforge.glossary import explain_exit
+
+    report = explain_exit(str(args.code))
+    code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.USAGE_CONFIG
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_failpoint_order(args: argparse.Namespace) -> int:
+    from chronoforge.failpoint_dsl import check_order, parse_order_program
+
+    prog_text = Path(args.program).read_text(encoding="utf-8") if Path(args.program).is_file() else args.program
+    if getattr(args, "parse_only", False):
+        report = parse_order_program(prog_text)
+        code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.USAGE_CONFIG
+    else:
+        events = json.loads(Path(args.events).read_text(encoding="utf-8"))
+        if isinstance(events, dict):
+            events = events.get("events") or events.get("log") or []
+        report = check_order(prog_text, list(events))
+        if report.get("code") == "dsl_parse":
+            code = XC.USAGE_CONFIG
+        else:
+            code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.GENERIC_FAIL
     _emit(args, report, exit_code=code)
     return code
 
@@ -504,6 +557,100 @@ def cmd_history_coverage(args: argparse.Namespace) -> int:
     report = history_coverage()
     _emit(args, report, exit_code=XC.NO_COUNTEREXAMPLE)
     return XC.NO_COUNTEREXAMPLE
+
+
+def cmd_disk_sim(args: argparse.Namespace) -> int:
+    from chronoforge.disk_sim import run_crash_reopen_scenario
+
+    writes_raw = getattr(args, "writes", "") or "0:durable-demo"
+    writes: list[tuple[int, bytes]] = []
+    for part in writes_raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" not in part:
+            raise SystemExit(f"bad --writes fragment (need sector:bytes): {part}")
+        sec_s, data_s = part.split(":", 1)
+        writes.append((int(sec_s), data_s.encode("utf-8")))
+    if not writes:
+        writes = [(0, b"durable-demo")]
+    report = run_crash_reopen_scenario(
+        writes=writes,
+        flush_before_crash=bool(getattr(args, "flush", True)),
+        mode=str(getattr(args, "crash_mode", "drop_pending") or "drop_pending"),
+        torn_keep_prefix=getattr(args, "torn_prefix", None),
+    )
+    code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.COUNTEREXAMPLE
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_evidence_pack(args: argparse.Namespace) -> int:
+    from chronoforge.evidence_tar import pack_evidence_tar
+
+    report = pack_evidence_tar(args.run_dir, out=getattr(args, "out", None) or None)
+    if report.get("ok"):
+        code = XC.NO_COUNTEREXAMPLE
+    elif report.get("code") == "secret_hit":
+        code = XC.SECRET_HIT
+    else:
+        code = XC.GENERIC_FAIL
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_evidence_verify(args: argparse.Namespace) -> int:
+    from chronoforge.evidence_tar import verify_evidence_tar
+
+    report = verify_evidence_tar(args.path)
+    if report.get("ok"):
+        code = XC.NO_COUNTEREXAMPLE
+    elif report.get("code") == "missing":
+        code = XC.USAGE_CONFIG
+    else:
+        code = XC.BUNDLE_TAMPERED
+    _emit(args, report, exit_code=code)
+    return code
+
+
+def cmd_egress_pin(args: argparse.Namespace) -> int:
+    from chronoforge.egress import compare_pin_maps, pin_host
+
+    pinned_path = getattr(args, "pinned", "") or ""
+    pinned: dict[str, list[str]] = {}
+    if pinned_path:
+        raw = json.loads(Path(pinned_path).read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and "pin_map" in raw:
+            pinned = {str(k): list(v) for k, v in (raw.get("pin_map") or {}).items()}
+        elif isinstance(raw, dict):
+            pinned = {str(k): list(v) for k, v in raw.items() if isinstance(v, list)}
+    host = str(args.host)
+    if getattr(args, "compare_only", False) and pinned_path:
+        # offline: compare file vs --actual JSON
+        actual_path = getattr(args, "actual", "") or ""
+        if not actual_path:
+            raise SystemExit("--compare-only requires --actual=pin_map.json")
+        actual_raw = json.loads(Path(actual_path).read_text(encoding="utf-8"))
+        actual = actual_raw.get("pin_map") if "pin_map" in actual_raw else actual_raw
+        report = compare_pin_maps(pinned, {str(k): list(v) for k, v in actual.items()})
+    else:
+        report = pin_host(host, pinned=pinned or None, resolve=not bool(getattr(args, "no_resolve", False)))
+        if report.get("pin_map") and getattr(args, "out", ""):
+            out = Path(args.out)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(
+                json.dumps(
+                    {"schema": "dup.chronoforge.egress_pin/1", "pin_map": report["pin_map"], "ready": False},
+                    indent=2,
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            report["out"] = str(out)
+    code = XC.NO_COUNTEREXAMPLE if report.get("ok") else XC.POLICY_EGRESS
+    _emit(args, report, exit_code=code)
+    return code
 
 
 def cmd_cassette_validate(args: argparse.Namespace) -> int:
@@ -742,7 +889,7 @@ def build_parser() -> argparse.ArgumentParser:
     hc.add_argument(
         "--model",
         default=None,
-        choices=["list-append", "rw-register"],
+        choices=["list-append", "rw-register", "cas-register", "dsg-g0", "g0"],
         help="override model (default from file or list-append)",
     )
     hc.add_argument("--format", default="json", choices=["json", "ndjson"])
@@ -769,6 +916,98 @@ def build_parser() -> argparse.ArgumentParser:
     )
     hc_cov.add_argument("--format", default="json", choices=["json", "ndjson"])
     hc_cov.set_defaults(func=cmd_history_coverage)
+
+    dsk = sub.add_parser(
+        "disk-sim",
+        help="disk durability sim lite (write/flush/crash/reopen — not real fsync)",
+    )
+    dsk.add_argument(
+        "--writes",
+        default="0:durable-demo",
+        help="comma sector:utf8payload (default 0:durable-demo)",
+    )
+    dsk.add_argument(
+        "--flush",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="flush before crash (default true; --no-flush drops pending)",
+    )
+    dsk.add_argument(
+        "--crash-mode",
+        default="drop_pending",
+        choices=["drop_pending", "torn"],
+        help="drop_pending or torn (sector prefix; forbidden after --flush)",
+    )
+    dsk.add_argument(
+        "--torn-prefix",
+        type=int,
+        default=None,
+        help="bytes kept from new write on torn (default sector/2)",
+    )
+    dsk.add_argument("--format", default="json", choices=["json", "ndjson"])
+    dsk.set_defaults(func=cmd_disk_sim)
+
+    evp = sub.add_parser(
+        "evidence-pack",
+        help="deterministic evidence tar of a run dir (not binary ship / not PASS)",
+    )
+    evp.add_argument("run_dir", help="directory to pack")
+    evp.add_argument("--out", default="", help="output .tar path (default <run_dir>/evidence.tar)")
+    evp.add_argument("--format", default="json", choices=["json", "ndjson"])
+    evp.set_defaults(func=cmd_evidence_pack)
+
+    evv = sub.add_parser("evidence-verify", help="verify evidence tar hashes / fixed mtime")
+    evv.add_argument("path", help="evidence.tar path")
+    evv.add_argument("--format", default="json", choices=["json", "ndjson"])
+    evv.set_defaults(func=cmd_evidence_verify)
+
+    epin = sub.add_parser(
+        "egress-pin",
+        help="IP-at-connect pin lite (resolve/compare — not TLS pin / not sandbox)",
+    )
+    epin.add_argument("host", help="hostname to resolve or compare")
+    epin.add_argument("--pinned", default="", help="existing pin_map JSON path")
+    epin.add_argument("--out", default="", help="write new pin_map JSON")
+    epin.add_argument(
+        "--compare-only",
+        action="store_true",
+        help="offline compare --pinned vs --actual (no DNS)",
+    )
+    epin.add_argument("--actual", default="", help="actual pin_map JSON for --compare-only")
+    epin.add_argument(
+        "--no-resolve",
+        action="store_true",
+        help="skip DNS (record empty ips — tests only)",
+    )
+    epin.add_argument("--format", default="json", choices=["json", "ndjson"])
+    epin.set_defaults(func=cmd_egress_pin)
+
+    ctrl = sub.add_parser(
+        "controls",
+        help="run G0 positive/negative/unknown controls (detector must fire)",
+    )
+    ctrl.add_argument("--format", default="json", choices=["json", "ndjson"])
+    ctrl.set_defaults(func=cmd_controls)
+
+    gloss = sub.add_parser("glossary", help="lookup a ChronoForge term (newbie + specialist)")
+    gloss.add_argument("term", nargs="?", default="", help="term or empty for status legend")
+    gloss.add_argument("--format", default="json", choices=["json", "ndjson"])
+    gloss.set_defaults(func=cmd_glossary)
+
+    expc = sub.add_parser("explain-exit", help="explain an exit code (unknown≠ok)")
+    expc.add_argument("code", help="integer exit code")
+    expc.add_argument("--format", default="json", choices=["json", "ndjson"])
+    expc.set_defaults(func=cmd_explain_code)
+
+    fpo = sub.add_parser(
+        "failpoint-order",
+        help="parse/check failpoint order DSL lite (before/after/once/nth)",
+    )
+    fpo.add_argument("program", help="DSL text or path to program file")
+    fpo.add_argument("--events", default="", help="JSON event log path (required unless --parse-only)")
+    fpo.add_argument("--parse-only", action="store_true")
+    fpo.add_argument("--format", default="json", choices=["json", "ndjson"])
+    fpo.set_defaults(func=cmd_failpoint_order)
 
     hon = sub.add_parser("honesty", help="print honesty matrix")
     hon.add_argument("--json", action="store_true")

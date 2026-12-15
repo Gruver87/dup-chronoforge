@@ -17,8 +17,10 @@ Matching `trace_hash` means **these bytes of a run were reproduced** — never P
 | MCP (Cursor / Glama) | [`docs/MCP.md`](docs/MCP.md) · [`docs/GLAMA.md`](docs/GLAMA.md) |
 | Peers / gaps | [`docs/PEERS.md`](docs/PEERS.md) · `chronoforge honesty --json` → `gap_table` |
 | Envelope / history coverage | [`docs/ENVELOPE.md`](docs/ENVELOPE.md) · [`docs/HISTORY_COVERAGE.md`](docs/HISTORY_COVERAGE.md) |
+| FAQ (newbie + specialist) | [`docs/FAQ.md`](docs/FAQ.md) |
+| Glossary / exit explain | `chronoforge glossary` · `chronoforge explain-exit 49` · [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
+| Detector controls | `chronoforge controls` (G0 must fire) |
 | Checking claims | `chronoforge honesty` · [`docs/PURPOSE.md`](docs/PURPOSE.md) |
-| Need terms | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
 
 ### 5 minutes after `pip install`
 
@@ -41,7 +43,7 @@ chronoforge honesty --json
 | **A** `install.bat` | Windows + Python |
 | **B** `scripts\build_exe.ps1` + `build_zip.ps1` | Windows portable exe/zip |
 
-*nix portable tar.gz = **LATER** (not shipped). Details: [`docs/INSTALL.md`](docs/INSTALL.md).
+Evidence tar of a **run dir** = `chronoforge evidence-pack` (lite). *nix portable **binary** tar.gz = **LATER**. Details: [`docs/INSTALL.md`](docs/INSTALL.md) · [`docs/FAQ.md`](docs/FAQ.md).
 
 ```bash
 pip install -e .
@@ -75,8 +77,8 @@ Rust accel: experimental crate only (`crates/chronoforge_core`) — **not** on t
 ```
 
 Tools: `run`, `shrink_verify`, `verify_bundle`, `doctor`, `honesty`, `honesty_ledger`, `version`, **`repro`** (fix-loop + `case_id` + emit_script).  
-CLI also: `case pin|check`, `explore --plan`, `import-blackbox`, `history-check`, `fork`.  
-CLI also: `import-blackbox` (offline sibling provenance). Stuck? [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).  
+CLI also: `controls`, `glossary`, `explain-exit`, `history-check` (cas-register / **dsg-g0**), `disk-sim` (torn), `failpoint-order`, `egress-pin`, `evidence-pack`/`evidence-verify`.  
+Stuck? [`docs/FAQ.md`](docs/FAQ.md) · [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).  
 Self-test: `chronoforge mcp --selftest`. Details: [`docs/MCP.md`](docs/MCP.md).  
 BlackBox sibling (separate MCP): [`docs/BLACKBOX_BRIDGE.md`](docs/BLACKBOX_BRIDGE.md). Badges ≠ PASS.
 
