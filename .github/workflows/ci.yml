@@ -5,15 +5,15 @@ on:
     branches: [main, master]
   pull_request:
 
-# macOS GitHub runners often stay queued for hours and block the whole workflow
-# conclusion. Gate is ubuntu + windows only (honesty / contracts gap macos_ci_queue).
+# Full CLI smoke on ubuntu+windows; macOS runs unit tests + mcp --selftest
+# (macOS runners can queue; keep the cell lean so the gate still covers Darwin).
 jobs:
   test:
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.12"]
         include:
           - os: ubuntu-latest
@@ -30,7 +30,12 @@ jobs:
         env:
           PYTHONHASHSEED: "0"
         run: python -m unittest discover -s tests -q
+      - name: MCP selftest
+        env:
+          PYTHONHASHSEED: "0"
+        run: chronoforge mcp --selftest
       - name: CLI smoke
+        if: runner.os != 'macOS'
         shell: bash
         env:
           PYTHONHASHSEED: "0"
@@ -61,7 +66,6 @@ jobs:
           set -e
           test "$code" -eq 2
           chronoforge lint examples/inbox_agent.py
-          chronoforge mcp --selftest
           test -f server.json
           test -f glama.json
       - name: Unix install.sh syntax
