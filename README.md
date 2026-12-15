@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://github.com/Gruver87/dup-chronoforge">
+    <img src="https://raw.githubusercontent.com/Gruver87/Gruver87/main/assets/card-dup-chronoforge.png" alt="dup-chronoforge — Deterministic Agent Simulator" width="880" />
+  </a>
+</p>
+
 # DUP ChronoForge
 
 [![PyPI](https://img.shields.io/pypi/v/dup-chronoforge.svg)](https://pypi.org/project/dup-chronoforge/)
