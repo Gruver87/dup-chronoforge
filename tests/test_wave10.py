@@ -105,9 +105,13 @@ class TestDoctorBridge(unittest.TestCase):
 
 class TestMcpWave10(unittest.TestCase):
     def test_no_blackbox_tools(self) -> None:
+        from chronoforge.mcp_server import _TOOLS_FULL
+
         names = {t["name"] for t in _TOOLS}
-        self.assertTrue(all(not n.startswith("blackbox_") for n in names))
-        self.assertIn("chronoforge_honesty_ledger", names)
+        full = {t["name"] for t in _TOOLS_FULL}
+        self.assertTrue(all(not n.startswith("blackbox_") for n in full))
+        self.assertIn("chronoforge_honesty_ledger", full)
+        self.assertNotIn("chronoforge_honesty_ledger", names)
         self.assertIn("chronoforge_repro", names)
 
     def test_run_registers_case(self) -> None:

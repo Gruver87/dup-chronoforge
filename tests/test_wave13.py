@@ -67,7 +67,7 @@ class Wave13CoverageHonestyTests(unittest.TestCase):
         self.assertIn("gap_table", payload)
 
     def test_version(self) -> None:
-        self.assertEqual(__version__, "0.1.15")
+        self.assertEqual(__version__, "0.1.16")
 
 
 class Wave13QuickstartTests(unittest.TestCase):
@@ -90,12 +90,9 @@ class Wave13McpContractTests(unittest.TestCase):
             "chronoforge_shrink_verify",
             "chronoforge_verify_bundle",
             "chronoforge_doctor",
-            "chronoforge_honesty",
-            "chronoforge_version",
             "chronoforge_repro",
-            "chronoforge_case_check",
         }
-        self.assertTrue(required.issubset(set(names)), msg=names)
+        self.assertEqual(set(names), required, msg=names)
 
 
 if __name__ == "__main__":

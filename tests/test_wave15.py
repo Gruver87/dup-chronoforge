@@ -126,7 +126,7 @@ class Wave15GlossaryTests(unittest.TestCase):
 
 class Wave15HonestyTests(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(__version__, "0.1.15")
+        self.assertEqual(__version__, "0.1.16")
 
     def test_gaps(self) -> None:
         rows = {r["id"]: r for r in gap_status_rows()}

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestVersion(unittest.TestCase):
     def test_version_current(self) -> None:
-        self.assertEqual(__version__, "0.1.15")
+        self.assertEqual(__version__, "0.1.16")
 
 
 class TestFailureId(unittest.TestCase):
@@ -107,7 +107,11 @@ class TestCassetteRedact(unittest.TestCase):
 
 class TestMcpCaseCheck(unittest.TestCase):
     def test_tool_listed(self) -> None:
-        self.assertIn("chronoforge_case_check", {t["name"] for t in _TOOLS})
+        # case_check remains as handler; default MCP surface is 5 product tools
+        from chronoforge.mcp_server import _TOOLS_FULL
+
+        self.assertIn("chronoforge_case_check", {t["name"] for t in _TOOLS_FULL})
+        self.assertNotIn("chronoforge_case_check", {t["name"] for t in _TOOLS})
 
     def test_call(self) -> None:
         res = _handle("chronoforge_case_check", {})

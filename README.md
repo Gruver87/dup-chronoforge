@@ -1,69 +1,94 @@
 # DUP ChronoForge
 
-[![DUP ChronoForge MCP server – card on Glama](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge)
-[![DUP ChronoForge MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge/badges/score.svg)](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge)
 [![PyPI](https://img.shields.io/pypi/v/dup-chronoforge.svg)](https://pypi.org/project/dup-chronoforge/)
-[![DUP ChronoForge — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-gruver87-dup-chronoforge?utm_source=badge)
+[![Glama](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-chronoforge)
+[![Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-gruver87-dup-chronoforge?utm_source=badge)
 
-**Deterministic simulator for agent stacks** — virtual time, seeded scheduler, LLM/tool cassettes, schedule shrinking, doctor, bundles, explore, MCP.
+**Поймай и воспроизведи плавающий баг в своём AI-агенте (Cursor, LangGraph, MCP) по одному сиду, сожми сценарий и получи готовый `repro` за минуту.**
 
-Matching `trace_hash` means **these bytes of a run were reproduced** — never PASS, never soak, never “agent is secure,” never an external-audit badge. Machine field `ready` is always `false`.
+ChronoForge — детерминированный симулятор для отладки логики AI-агентов: виртуальное время, seeded-планировщик, cassette для LLM/инструментов, shrink минимизирует падающий сценарий, `repro` повторяет его одной командой.
 
-| You are… | Start here |
-|----------|------------|
-| New (5 min) | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) → `chronoforge quickstart` |
-| New (full) | [`docs/BEGINNER.md`](docs/BEGINNER.md) · [RU](docs/BEGINNER.ru.md) |
-| Install (Linux / macOS / Windows) | [`docs/INSTALL.md`](docs/INSTALL.md) |
-| MCP (Cursor / Glama) | [`docs/MCP.md`](docs/MCP.md) · [`docs/GLAMA.md`](docs/GLAMA.md) |
-| Peers / gaps | [`docs/PEERS.md`](docs/PEERS.md) · `chronoforge honesty --json` → `gap_table` |
-| Envelope / history coverage | [`docs/ENVELOPE.md`](docs/ENVELOPE.md) · [`docs/HISTORY_COVERAGE.md`](docs/HISTORY_COVERAGE.md) |
-| FAQ (newbie + specialist) | [`docs/FAQ.md`](docs/FAQ.md) |
-| Glossary / exit explain | `chronoforge glossary` · `chronoforge explain-exit 49` · [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
-| Detector controls | `chronoforge controls` (G0 must fire) |
-| Checking claims | `chronoforge honesty` · [`docs/PURPOSE.md`](docs/PURPOSE.md) |
+## Что ловит
 
-### 5 minutes after `pip install`
+- **Логические гонки** вызовов инструментов
+- **Зацикливания** (агент бесконечно дергает один tool)
+- **Двойные отправки** (`no_double_send`)
+- **Кривую обработку таймаутов**
+- **Тихие сбои** (`SILENT_GREEN` — агент сломал состояние, exit 0, «готово»)
+
+## Установка
 
 ```bash
 pip install dup-chronoforge
-$env:PYTHONHASHSEED=0   # bash: export PYTHONHASHSEED=0
-chronoforge quickstart --out ./cf_quickstart
-chronoforge doctor --determinism
-chronoforge honesty --json
+export PYTHONHASHSEED=0   # PowerShell: $env:PYTHONHASHSEED=0
 ```
 
-`ready` stays **false**. That is intentional.
-
-### Install (pick one)
-
-| Path | Who |
-|------|-----|
-| **C** `pip install -e .` / uvx | Linux · macOS · Windows (primary) |
-| **D** `./install.sh` | Linux / macOS one-shot → `./chronoforge.sh` |
-| **A** `install.bat` | Windows + Python |
-| **B** `scripts\build_exe.ps1` + `build_zip.ps1` | Windows portable exe/zip |
-
-Evidence tar of a **run dir** = `chronoforge evidence-pack` (lite). *nix portable **binary** tar.gz = **LATER**. Details: [`docs/INSTALL.md`](docs/INSTALL.md) · [`docs/FAQ.md`](docs/FAQ.md).
+## Быстрый старт (5 минут)
 
 ```bash
-pip install -e .
-export PYTHONHASHSEED=0   # PowerShell: $env:PYTHONHASHSEED=0
-# Linux/mac: ./install.sh
-chronoforge init --dir ./my-sim
-chronoforge honesty
+chronoforge quickstart --out ./cf_quickstart
 chronoforge doctor --determinism
-chronoforge doctor --seed 42 --ci
-chronoforge run --seed 7 --buggy --out runs/fail --explain --format json
-chronoforge shrink --seed 7 --by send --verify --out runs/fail.min.json
-chronoforge verify-bundle runs/fail/bundle.json
-chronoforge repro runs/fail
-chronoforge console --out docs/honesty.html
-# hybrid egress (opt-in): --net hybrid --egress-allow=api.example.com --egress-cassette=c.json
 ```
 
-Rust accel: experimental crate only (`crates/chronoforge_core`) — **not** on the default path.
+## 5 багов AI-агентов, которые ловит ChronoForge
 
-## MCP
+### 1. Двойная отправка
+
+```bash
+chronoforge run --seed 7 --buggy --out runs/fail --explain --format json
+chronoforge shrink --seed 7 --by send --verify --out runs/fail.min.json
+chronoforge repro runs/fail
+```
+
+### 2. Зацикливание на вызове инструмента
+
+Ловится через liveness / `props`; сценарий можно сжать через `shrink`.
+
+### 3. Кривая обработка таймаута
+
+Таймаут задаётся через `faults` / chaos; проверяется, что агент обработал отказ корректно.
+
+### 4. `SILENT_GREEN`
+
+Ловится через `props` и `doctor` (два прогона с одним сидом должны совпасть).
+
+### 5. Неверный порядок вызовов
+
+Проверяется через history / DSG-G0 lite и инварианты (`props`). Подробнее — [`docs/ADVANCED_CLI.md`](docs/ADVANCED_CLI.md).
+
+## Как записать cassette за 2 минуты
+
+```bash
+chronoforge init --dir ./my-sim
+chronoforge run --seed 1 --cassette runs/record/cassette.json --out runs/record
+chronoforge run --seed 1 --cassette runs/record/cassette.json --replay-cassette --out runs/replay
+chronoforge verify-bundle runs/replay/bundle.json
+```
+
+Подробнее: [`docs/CASSETTE.md`](docs/CASSETTE.md).
+
+## Как вставить `repro` в CI
+
+```yaml
+# .github/workflows/chronoforge-repro.yml
+name: ChronoForge Repro
+on: [push, pull_request]
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install dup-chronoforge
+      - run: chronoforge repro runs/fail
+      - run: chronoforge verify-bundle runs/fail/bundle.json
+```
+
+Подробнее: [`docs/CI.md`](docs/CI.md).
+
+## MCP (Cursor / Claude Desktop)
 
 ```json
 {
@@ -76,64 +101,42 @@ Rust accel: experimental crate only (`crates/chronoforge_core`) — **not** on t
 }
 ```
 
-Tools: `run`, `shrink_verify`, `verify_bundle`, `doctor`, `honesty`, `honesty_ledger`, `version`, **`repro`** (fix-loop + `case_id` + emit_script).  
-CLI also: `controls`, `glossary`, `explain-exit`, `history-check` (cas-register / **dsg-g0**), `disk-sim` (torn), `failpoint-order`, `egress-pin`, `evidence-pack`/`evidence-verify`.  
-Stuck? [`docs/FAQ.md`](docs/FAQ.md) · [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).  
-Self-test: `chronoforge mcp --selftest`. Details: [`docs/MCP.md`](docs/MCP.md).  
-BlackBox sibling (separate MCP): [`docs/BLACKBOX_BRIDGE.md`](docs/BLACKBOX_BRIDGE.md). Badges ≠ PASS.
+5 инструментов: `run`, `shrink_verify`, `verify_bundle`, `doctor`, `repro`.
 
-## What it models (honesty)
+## Ключевые CLI-команды
 
-| Layer | Modeled | Not modeled |
-|-------|---------|-------------|
-| Time | VirtualClock | wall-clock / NTP |
-| Scheduling | Seeded cooperative tasks | OS threads / processes |
-| LLM/tools | Cassettes (record/replay/strict) | live provider drift unless recorded |
-| Network | Sim mailbox + partition | real TCP/UDP/TLS |
-| Disk | — | fsync / corruption |
-| Hypervisor | — | Antithesis-class VMs |
+| Команда | Что делает |
+|---------|------------|
+| `chronoforge quickstart` | Демо за 5 минут |
+| `chronoforge init` | Каркас сценария |
+| `chronoforge run` | Запуск сценария |
+| `chronoforge shrink` | Сжать падающий сценарий |
+| `chronoforge verify-bundle` | Проверить bundle |
+| `chronoforge doctor` | Проверить детерминизм |
+| `chronoforge repro` | Повторить сохранённый прогон |
+| `chronoforge mcp` | MCP-сервер |
 
-Full matrix: `chronoforge honesty --json`
+Остальные команды — в [`docs/ADVANCED_CLI.md`](docs/ADVANCED_CLI.md).
 
-## Modules
+## Что ChronoForge НЕ ловит
 
-| Module | Role |
-|--------|------|
-| `vtime` | Virtual clock + `peek_next` / jump-to-timer |
-| `sched` | Seeded cooperative scheduler + decision journal |
-| `cassette` | Record / replay / strict boundaries |
-| `trace` | Canonical event log + `trace_hash` |
-| `faults` | Seeded timeout/dupe/drop/reorder/**crash** |
-| `network` | SimNetwork mailbox + partition |
-| `egress` | Hybrid local/replay/hybrid + SSRF + offline guard |
-| `choices` | ChoiceLog + shrink `--by choice` |
-| `accel` | Optional Rust skeleton; Python is reference |
-| `doctor` | Dual-run determinism + first divergence |
-| `bundle` | Hand-off witness (`bundle.json` + fingerprint) |
-| `explore` | Search derived seeds until failure |
-| `explain` | Plain-language EN/RU for beginners |
-| `shrink` | Minimize failing send/choice witness |
-| `props` | Safety + liveness invariants |
-| `boundary` | Lint against raw `time`/`random`/`uuid4`/sockets |
-| `mcp_server` | Cursor/Glama stdio tools (run / shrink_verify / verify_bundle) |
+- Реальный TCP/TLS
+- Потоки ОС
+- Гипервизор (Antithesis-класс VM)
+- Wall-clock / NTP
 
-## Peers (discipline, not clones)
+Подробнее: [`docs/LIMITS.md`](docs/LIMITS.md).
 
-Hairspring · faultline · Moonpool · Moirae · TigerBeetle VOPR · FoundationDB sim · OpenThesis/Antithesis.  
-ChronoForge is the **Python agent-stack** niche: local, cassette-first, fail-closed, no mandatory audit.
+## Документация
 
-## Not in this repo
+- [`docs/QUICKSTART.md`](docs/QUICKSTART.md) — быстрый старт
+- [`docs/CASSETTE.md`](docs/CASSETTE.md) — cassette
+- [`docs/CI.md`](docs/CI.md) — repro в CI
+- [`docs/ADVANCED_CLI.md`](docs/ADVANCED_CLI.md) — расширенный CLI
+- [`docs/LIMITS.md`](docs/LIMITS.md) — границы модели
+- [`docs/MCP.md`](docs/MCP.md) — MCP
+- [`docs/INSTALL.md`](docs/INSTALL.md) — установка
 
-Media engines, seal/hole-map products, trading bots, L1 chains.
+## Лицензия
 
-## Checks
-
-```bash
-python -m unittest discover -s tests -q
-```
-
-Deliberation (DeepSeek + Qwen Max): `docs/deliberation/`.
-
-## License
-
-MIT — DUP Labs / Gruver87
+MIT — [`LICENSE`](LICENSE).
